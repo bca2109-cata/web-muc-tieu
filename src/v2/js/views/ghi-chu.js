@@ -80,6 +80,7 @@ LP.views = LP.views || {};
     st.tasks.forEach(function (t) {
       if (t.doc_id === docId && t.heading_id && t.status !== 'cancelled') add(t.heading_id, (t.kind === 'canhan' ? 'Personal' : 'Ad-hoc') + ' · ' + t.title);
     });
+    LP.links.forDoc(docId).forEach(function (x) { if (x.row.heading_id) add(x.row.heading_id, x.info.text); });
     return m;
   }
 
@@ -583,12 +584,29 @@ LP.views = LP.views || {};
       '<p class="muted">Gắn mục này với một công việc để mở nhanh từ Agenda và Lịch.</p><div class="choice-list">' +
       '<button type="button" class="btn btn-soft" data-pick="routine">Gắn với Daily…</button>' +
       '<button type="button" class="btn btn-soft" data-pick="task">Gắn với Ad-hoc / Personal…</button>' +
+      '<button type="button" class="btn btn-soft" data-pick="step">Gắn với bước của việc…</button>' +
       (cur.length ? '<button type="button" class="btn btn-danger" data-pick="unlink">Gỡ ' + cur.length + ' liên kết của mục này</button>' : '') + '</div>');
     s.el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-pick]'); if (!b) return;
       var k = b.getAttribute('data-pick');
       ui.closeSheet();
-      if (k === 'unlink') setLink(hid, null); else pickTarget(hid, k);
+      if (k === 'unlink') setLink(hid, null); else if (k === 'step') pickStep(hid); else pickTarget(hid, k);
+    });
+  }
+  // Gắn mục với một bước (việc con) của Daily / Ad-hoc / Personal, lưu ở DocLinks kèm mục
+  function pickStep(hid) {
+    var my = S, docId = S.doc.id;
+    LP.links.openPicker({
+      title: 'Gắn mục với bước', groups: LP.links.tree(),
+      isOn: function (t, id) { var l = LP.links.has(docId, t, id); return !!(l && l.heading_id === hid); },
+      onPick: function (t, id) {
+        S.dirty = true;
+        save(true).then(function () {
+          if (S !== my) return;
+          LP.links.attach(docId, t, id, hid);
+          S.ed.setLinks(linkMap(docId)); renderLinks(); renderList(); ui.toast('Đã gắn mục với công việc.');
+        });
+      }
     });
   }
   function pickTarget(hid, kind) {
@@ -612,6 +630,7 @@ LP.views = LP.views || {};
       if (!target) {
         st.routines.forEach(function (r) { if (r.doc_id === docId && r.heading_id === hid) LP.store.upsert('Routines', Object.assign({}, r, { doc_id: '', heading_id: '' })); });
         st.tasks.forEach(function (t) { if (t.doc_id === docId && t.heading_id === hid) LP.store.upsert('Tasks', Object.assign({}, t, { doc_id: '', heading_id: '' })); });
+        st.docLinks.forEach(function (l) { if (l.doc_id === docId && l.heading_id === hid) LP.store.upsert('DocLinks', Object.assign({}, l, { heading_id: '' })); });
       } else {
         var sheet = target.kind === 'routine' ? 'Routines' : 'Tasks', list = target.kind === 'routine' ? st.routines : st.tasks;
         var r = list.filter(function (x) { return x.id === target.id; })[0];

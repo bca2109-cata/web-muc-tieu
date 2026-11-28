@@ -55,9 +55,11 @@ LP.links = (function () {
   function has(docId, type, id) {
     return S().docLinks.filter(function (l) { return l.doc_id === docId && l.ref_type === type && l.ref_id === id; })[0] || null;
   }
-  function attach(docId, type, id) {
-    if (has(docId, type, id)) return null;
-    return LP.store.upsert('DocLinks', { doc_id: docId, ref_type: type, ref_id: id });
+  // hid (tùy chọn): mục (heading) trong ghi chú mà liên kết trỏ tới
+  function attach(docId, type, id, hid) {
+    var cur = has(docId, type, id);
+    if (cur) return hid && cur.heading_id !== hid ? LP.store.upsert('DocLinks', Object.assign({}, cur, { heading_id: hid })) : null;
+    return LP.store.upsert('DocLinks', { doc_id: docId, ref_type: type, ref_id: id, heading_id: hid || '' });
   }
   function detach(row) { return LP.store.remove('DocLinks', row.id); }
   function countFor(docId) { return forDoc(docId).length; }

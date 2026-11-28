@@ -83,6 +83,45 @@ module.exports = async function (h) {
     A.strictEqual(await page.locator('.ag-sk-note.is-l2').count(), 2);
   });
 
+  await h.test('Sửa giấy nhớ: bấm chữ để đổi nội dung và loại; để trống thì báo lỗi', async () => {
+    const page = await h.open(OPEN);
+    const note = page.locator('.ag-sk-note[data-level="0"]').first();
+    await note.locator('.ag-sk-text').click();
+    await page.fill('.ag-sk-edit', '');
+    await page.click('[data-m="save"]');
+    A.strictEqual(await toast(page), 'Viết nội dung giấy nhớ trước đã');
+    await page.fill('.ag-sk-edit', 'Nội dung đã sửa xong');
+    await page.click('input[name="sk-kd"][value="ytuong"] + .imp-opt');
+    await page.click('[data-m="save"]');
+    await page.waitForTimeout(80);
+    const sel = '.ag-sk-note.ag-sk-k-ytuong:has-text("Nội dung đã sửa xong")';
+    A.strictEqual(await page.locator(sel).count(), 1);
+  });
+
+  await h.test('Mức độ tăng dần: mỗi tờ có nhãn mức; ghim đưa tờ lên đầu, luôn hiện, gỡ tờ ghim phải xác nhận', async () => {
+    const page = await h.open(OPEN);
+    A.ok(/Thường/.test(await page.textContent('.ag-sk-note[data-level="0"] .ag-sk-lv.lv0')));
+    A.ok(/Quan trọng/.test(await page.textContent('.ag-sk-note.is-l1 .ag-sk-lv.lv1')));
+    A.ok(/RẤT NGHIÊM TRỌNG/.test(await page.textContent('.ag-sk-note.is-l2 .ag-sk-stamp')));
+    // ghim một tờ thường: lên đầu bảng
+    const last = page.locator('.ag-sk-note').last();
+    const id = await last.getAttribute('data-sk');
+    await last.locator('.ag-sk-pinb').click();
+    await page.waitForTimeout(80);
+    A.strictEqual(await page.locator('.ag-sk-note').first().getAttribute('data-sk'), id);
+    A.strictEqual(await page.locator('.ag-sk-note.is-pinned').count(), 1);
+    // tải lại vẫn còn ghim
+    await page.reload(); await page.waitForSelector('.ag-sk-note');
+    A.strictEqual(await page.locator('.ag-sk-note.is-pinned').count(), 1);
+    // gỡ tờ ghim phải xác nhận
+    await page.locator('.ag-sk-note.is-pinned .ag-sk-x').click();
+    await page.waitForTimeout(80);
+    A.ok(await page.locator('.modal').count() > 0);
+    await page.click('.modal .btn-danger');
+    await page.waitForTimeout(100);
+    A.strictEqual(await page.locator('.ag-sk-note.is-pinned').count(), 0);
+  });
+
   await h.test('Gỡ giấy: tờ thường gỡ ngay (ghi removed_at), tờ rất nghiêm trọng phải xác nhận', async () => {
     const page = await h.open(OPEN);
     await page.click('.ag-sk-note[data-level="0"] .ag-sk-x');
@@ -248,6 +287,19 @@ module.exports = async function (h) {
     await page.click('.modal [data-close].btn');
     A.strictEqual(await page.locator('.gc-lk-chip').count(), 1);
     h.noErrors(page);
+  });
+
+  await h.test('Gắn mục của ghi chú vào bước (việc con): liên kết lưu kèm mục, cột heading_id có trong Code.gs', async () => {
+    const fs = require('fs');
+    A.ok(fs.readFileSync('apps-script-v2/Code.gs', 'utf8').includes("DocLinks: ['doc_id', 'ref_type', 'ref_id', 'heading_id']"));
+    const page = await h.open(OPEN);
+    const r = await page.evaluate(() => {
+      const l = LP.links.attach('d-chiaso', 'task_step', 'st-t-bcnguon-1', 'h-chia');
+      const row = LP.links.has('d-chiaso', 'task_step', 'st-t-bcnguon-1');
+      return { heading: row && row.heading_id, info: !!LP.links.resolve('task_step', 'st-t-bcnguon-1') };
+    });
+    A.strictEqual(r.heading, 'h-chia');
+    A.ok(r.info);
   });
 
   await h.test('Ghi chú: hộp chọn ẩn Ad-hoc/Personal đã xong hoặc hủy', async () => {

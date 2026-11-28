@@ -66,4 +66,4 @@ Bản Code.gs mới thêm 2 sheet: **`Stickies`** (giấy nhớ) và **`DocLinks
 1. Dán Code.gs và Docs.gs mới đè lên bản cũ, bấm **Lưu**.
 2. Ô chọn hàm: chọn **setup**, bấm **Chạy**. Hàm tự tạo 2 sheet còn thiếu, các sheet cũ giữ nguyên. Không cần cấp quyền thêm.
 3. **Triển khai** → **Quản lý các bản triển khai** → bút chì → **Phiên bản mới** → **Triển khai** (link `/exec` giữ nguyên).
-4. Kiểm tra: dưới Sheet có thêm thẻ `Stickies` (cột `text`, `kind`, `level`, `ref_type`, `ref_id`, `removed_at`) và `DocLinks` (cột `doc_id`, `ref_type`, `ref_id`). Mỗi sheet có `id`, `created_at`, `updated_at` ở đầu và `deleted` ở cuối. Nếu chưa chạy `setup`, web vẫn tự tạo 2 sheet này ở lần lưu đầu tiên.
+4. Kiểm tra: dưới Sheet có thêm thẻ `Stickies` (cột `text`, `kind`, `level`, `ref_type`, `ref_id`, `removed_at`, `pinned`) và `DocLinks` (cột `doc_id`, `ref_type`, `ref_id`, `heading_id`). Sheet đã có thì chạy `setup` để tự thêm cột mới `pinned` và `heading_id`. Mỗi sheet có `id`, `created_at`, `updated_at` ở đầu và `deleted` ở cuối. Nếu chưa chạy `setup`, web vẫn tự tạo 2 sheet này ở lần lưu đầu tiên.
