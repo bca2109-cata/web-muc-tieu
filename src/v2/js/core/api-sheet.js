@@ -42,7 +42,8 @@ LP.createSheetApi = function (options) {
     remove: function (sheet, id) { return call('remove', { sheet: sheet, id: id }); },
     // Tài liệu ghi chú: Phần 3 xử lý phía Apps Script trong apps-script-v2/Docs.gs
     docsIndex: function () { return call('docsIndex'); },
-    docGet: function (id) { return call('docGet', { id: id }); },
+    // peek = true: chỉ lấy đoạn đầu (một dòng DocChunks) để hiện trích đoạn ở Agenda
+    docGet: function (id, peek) { return call('docGet', peek ? { id: id, peek: true } : { id: id }); },
     // docSave nhận thêm base_updated_at, force; trả { conflict: true, server } khi bản trên Sheet mới hơn
     docSave: function (doc) { return call('docSave', { doc: doc }, 60000); },
     docDelete: function (id) { return call('docDelete', { id: id }); },

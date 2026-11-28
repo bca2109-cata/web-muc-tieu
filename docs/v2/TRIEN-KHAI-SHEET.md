@@ -4,7 +4,7 @@
 > Tên nút ghi cả tiếng Việt và tiếng Anh vì giao diện Google có thể hiện một trong hai.
 
 ## Mục tiêu
-Có một Google Sheet mới tên **Life Planner V2 - dữ liệu** gồm 14 sheet con, kèm một Apps Script đã triển khai thành Ứng dụng web. Kết quả cần trả cho người dùng: **một đường link dạng `https://script.google.com/macros/s/.../exec`**.
+Có một Google Sheet mới tên **Life Planner V2 - dữ liệu** gồm 16 sheet con, kèm một Apps Script đã triển khai thành Ứng dụng web. Kết quả cần trả cho người dùng: **một đường link dạng `https://script.google.com/macros/s/.../exec`**.
 
 ## Quy tắc an toàn (đọc trước)
 1. **Không đụng vào Sheet cũ** "Quản lý mục tiêu - dữ liệu" (id `1_zdutUcr7DnRLUm5SFWd959af_h2zZTg700jxPmEK9c`) và Apps Script của nó. Web cũ vẫn đang dùng.
@@ -28,14 +28,14 @@ Có một Google Sheet mới tên **Life Planner V2 - dữ liệu** gồm 14 she
 4. Quay lại tab Apps Script. Ở cột trái đang chọn file **Code.gs**. Bấm vào vùng soạn code, `Ctrl + A`, `Delete`, rồi `Ctrl + V` để dán. Nhấn `Ctrl + S` để lưu.
 5. Kiểm tra đã dán đủ: kéo xuống cuối, dòng cuối là hàm `json_` kết thúc bằng `}`. Gần đầu file có dòng `var COMMON = ['id', 'created_at', 'updated_at'];`.
 
-## Phần C. Chạy `setup` để tạo 14 sheet và mã bí mật
+## Phần C. Chạy `setup` để tạo 16 sheet và mã bí mật
 1. Trên thanh công cụ phía trên vùng code, ô chọn hàm: chọn **setup**. Bấm **Chạy** (Run).
 2. **Dừng, báo người dùng**: Google sẽ hỏi cấp quyền. Sau khi người dùng đồng ý:
    - Bấm **Xem xét quyền** (Review permissions) → chọn tài khoản Gmail của người dùng.
    - Nếu hiện "Google chưa xác minh ứng dụng này" (Google hasn't verified this app): bấm **Nâng cao** (Advanced) ở góc dưới trái → **Đi tới Life Planner V2 API (không an toàn)** (Go to ... (unsafe)). Cảnh báo này hiện với mọi script tự viết, không phải lỗi. Script chỉ đọc ghi đúng Sheet này.
    - Bấm **Cho phép** (Allow).
-3. Chờ **Nhật ký thực thi** (Execution log) hiện dòng `Đã cài đặt xong 14 sheet. Mã bí mật: ...`. **Không chép mã ra ngoài** (xem quy tắc 2).
-4. Quay lại tab Sheet. Kiểm tra: phía dưới có **14 thẻ sheet** đúng tên, theo thứ tự: `Routines`, `RoutineItems`, `RoutineChecks`, `Tasks`, `TaskSteps`, `Habits`, `HabitLogs`, `Goals`, `Reviews`, `Interruptions`, `DaysOff`, `Settings`, `Docs`, `DocChunks`. Sheet trắng mặc định (`Sheet1` hoặc `Trang tính1`) đã tự bị xóa. Mỗi sheet có dòng 1 là tiêu đề in đậm, đứng đầu là `id`, `created_at`, `updated_at`, cuối là `deleted`.
+3. Chờ **Nhật ký thực thi** (Execution log) hiện dòng `Đã cài đặt xong 16 sheet. Mã bí mật: ...`. **Không chép mã ra ngoài** (xem quy tắc 2).
+4. Quay lại tab Sheet. Kiểm tra: phía dưới có **16 thẻ sheet** đúng tên, theo thứ tự: `Routines`, `RoutineItems`, `RoutineChecks`, `Tasks`, `TaskSteps`, `Habits`, `HabitLogs`, `Goals`, `Reviews`, `Interruptions`, `DaysOff`, `Settings`, `Docs`, `DocChunks`, `Stickies`, `DocLinks`. Sheet trắng mặc định (`Sheet1` hoặc `Trang tính1`) đã tự bị xóa. Mỗi sheet có dòng 1 là tiêu đề in đậm, đứng đầu là `id`, `created_at`, `updated_at`, cuối là `deleted`.
 
 ## Phần D. Triển khai thành Ứng dụng web
 1. **Dừng, hỏi người dùng** rồi mới tiếp tục. Trong Apps Script bấm nút xanh **Triển khai** (Deploy) ở góc trên phải → **Tùy chọn triển khai mới** (New deployment).
@@ -60,3 +60,10 @@ Người dùng gửi link `/exec` cho phiên Claude Code để điền vào `src
 
 ## Khi Code.gs đổi (các đợt sau)
 Dán code mới đè lên Code.gs, rồi **Triển khai** (Deploy) → **Quản lý các bản triển khai** (Manage deployments) → bút chì → **Phiên bản** chọn **Phiên bản mới** (New version) → **Triển khai**. Link `/exec` giữ nguyên. Khi Phần 3 thêm `Docs.gs`: tạo thêm một file script tên `Docs` (dấu **+** cạnh **Tệp** → **Tập lệnh**), dán nội dung `apps-script-v2/Docs.gs`.
+
+## Đợt Giấy nhớ và Ghi chú gắn vào bước (thêm 2 sheet)
+Bản Code.gs mới thêm 2 sheet: **`Stickies`** (giấy nhớ) và **`DocLinks`** (ghi chú gắn vào bước). Sheet đã có dữ liệu thì làm như sau, không đụng dữ liệu cũ:
+1. Dán Code.gs và Docs.gs mới đè lên bản cũ, bấm **Lưu**.
+2. Ô chọn hàm: chọn **setup**, bấm **Chạy**. Hàm tự tạo 2 sheet còn thiếu, các sheet cũ giữ nguyên. Không cần cấp quyền thêm.
+3. **Triển khai** → **Quản lý các bản triển khai** → bút chì → **Phiên bản mới** → **Triển khai** (link `/exec` giữ nguyên).
+4. Kiểm tra: dưới Sheet có thêm thẻ `Stickies` (cột `text`, `kind`, `level`, `ref_type`, `ref_id`, `removed_at`) và `DocLinks` (cột `doc_id`, `ref_type`, `ref_id`). Mỗi sheet có `id`, `created_at`, `updated_at` ở đầu và `deleted` ở cuối. Nếu chưa chạy `setup`, web vẫn tự tạo 2 sheet này ở lần lưu đầu tiên.

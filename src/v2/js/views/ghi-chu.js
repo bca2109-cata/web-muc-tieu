@@ -148,6 +148,29 @@ LP.views = LP.views || {};
     }, function () { ui.toast('Không mở được ghi chú.'); });
   };
 
+  /* ---------- Trích đoạn cho Agenda: tối đa 6 dòng đầu, chỉ đọc ----------
+     Tài liệu dài (nhiều DocChunks) chỉ lấy đoạn đầu (peek). Trả { title, lines: [{ t, h }], more }. */
+  var peekCache = {};
+  function peekLines(doc) {
+    var tmp = document.createElement('div'), lines = [], more = false;
+    tmp.innerHTML = LP.editor.toHTML(doc.content, heads(doc));
+    Array.prototype.forEach.call(tmp.children, function (n) {
+      var isList = /^(UL|OL)$/.test(n.tagName), parts = isList ? Array.prototype.map.call(n.querySelectorAll('li'), function (li) { return '• ' + li.textContent; }) : [n.textContent];
+      parts.forEach(function (t) {
+        t = t.replace(/\s+/g, ' ').trim(); if (!t) return;
+        if (lines.length < 6) lines.push({ t: t, h: /^H[1-3]$/.test(n.tagName) }); else more = true;
+      });
+    });
+    return { title: doc.title || 'Ghi chú', lines: lines, more: more };
+  }
+  LP.views.docPeek = function (docId) {
+    var row = LP.links.docById(docId), key = row ? String(row.updated_at || '') : '';
+    var c = peekCache[docId];
+    if (cache[docId]) return Promise.resolve(peekLines(cache[docId]));
+    if (c && c.key === key) return Promise.resolve(c.val);
+    return LP.api.docGet(docId, true).then(function (d) { var v = peekLines(d); peekCache[docId] = { key: key, val: v }; return v; });
+  };
+
   /* ---------- Màn Ghi chú ---------- */
   // Xem trước: 1 dòng chữ thuần (khoảng 60 ký tự) lấy từ nội dung đã có trong bộ nhớ, không gọi thêm API
   var prevCache = {};
@@ -168,6 +191,11 @@ LP.views = LP.views || {};
     if (!x) return -1; if (!y) return 1;
     return x < y ? 1 : -1;
   }
+  // Dòng phụ: "gắn N bước" hoặc "chưa gắn"
+  function linkLine(d) {
+    var n = LP.links.countFor(d.id);
+    return '<span class="gc-docrow-l' + (n ? ' is-linked' : '') + '">' + (n ? 'gắn ' + n + ' bước' : 'chưa gắn') + '</span>';
+  }
   function listHTML() {
     var all = docs().slice().sort(byRecent);
     var h = SPACES.map(function (sp) {
@@ -178,7 +206,7 @@ LP.views = LP.views || {};
           var pv = previewOf(d);
           return '<li><button type="button" class="gc-docrow' + (S && d.id === S.docId ? ' is-on' : '') + '" data-doc="' + esc(d.id) + '">' + ui.icon('doc', 'ic18') +
             '<span class="gc-docrow-b"><span class="gc-docrow-t">' + LP.cute.html(d.title, 'book') + esc(d.title || 'Chưa đặt tên') + '</span>' +
-            (pv ? '<span class="gc-docrow-p muted">' + esc(pv) + '</span>' : '') + '</span><span class="gc-docrow-m muted num">' + esc(stampParts(d.updated_at).slice(0, 5)) + '</span></button></li>';
+            (pv ? '<span class="gc-docrow-p muted">' + esc(pv) + '</span>' : '') + linkLine(d) + '</span><span class="gc-docrow-m muted num">' + esc(stampParts(d.updated_at).slice(0, 5)) + '</span></button></li>';
         }).join('') + '</ul>' : '<p class="muted gc-none">Chưa có tài liệu.</p>') + '</section>';
     }).join('');
     h += '<section class="gc-space gc-trash"><button type="button" class="gc-trash-head" data-trash aria-expanded="' + (S && S.trashOpen ? 'true' : 'false') + '">' + ui.icon('trash', 'ic18') + '<span>Thùng rác</span><span class="num muted">' + trashRows.length + '</span></button>' +
@@ -286,6 +314,7 @@ LP.views = LP.views || {};
       '<button type="button" class="icon-btn gc-tocbtn" data-toc aria-label="Mục lục">' + ui.icon('list') + '</button>' +
       '<button type="button" class="icon-btn" data-del aria-label="Chuyển tài liệu vào Thùng rác">' + ui.icon('trash') + '</button></div>' +
       '<div class="gc-cutebar cute-field">' + LP.cute.picker(doc.title || '', 'Biểu tượng', 'book') + '</div>' +
+      '<div class="gc-links" aria-label="Gắn vào việc"></div>' +
       '<div class="gc-meta"><select class="select gc-space-sel" aria-label="Không gian">' + SPACES.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select>' +
       '<span class="gc-info muted num"></span><span class="gc-status muted" role="status"></span></div>' +
       '<div class="gc-toolhost"></div>' +
@@ -319,6 +348,13 @@ LP.views = LP.views || {};
     editEl.addEventListener('mouseover', function (e) { var h = e.target.closest && e.target.closest('h1,h2,h3'); if (h && editEl.contains(h)) placeBtn(h); });
     S.hbtn.addEventListener('click', headingMenu);
 
+    S.linksEl = S.mainEl.querySelector('.gc-links');
+    S.linksEl.addEventListener('click', onLinksClick);
+    renderLinks();
+    var onLinkChange = function () { if (S) { renderLinks(); renderList(); } };
+    LP.store.on('change:DocLinks', onLinkChange);
+    S.cleanup.push(function () { LP.store.off('change:DocLinks', onLinkChange); });
+
     buildSide(S.sideEl, false);
     refreshInfo();
     setStatus(restored ? 'Đã khôi phục bản nháp chưa lưu' : (doc.updated_at ? 'Đã lưu ' + stampParts(doc.updated_at) : ''));
@@ -339,6 +375,35 @@ LP.views = LP.views || {};
     if (e.target.closest('[data-back]')) { flushThen(function () { LP.router.go('ghi-chu'); }); }
     else if (e.target.closest('[data-toc]')) openTocSheet();
     else if (e.target.closest('[data-del]')) delDoc();
+  }
+
+  /* ---------- Gắn vào việc: chip các bước đã gắn, nút mở hộp chọn ---------- */
+  function renderLinks() {
+    if (!S || !S.linksEl) return;
+    var ls = LP.links.forDoc(S.doc.id);
+    S.linksEl.innerHTML = '<span class="gc-links-l">Gắn vào việc</span>' + ls.map(function (x) {
+      return '<span class="gc-lk-chip" data-lk="' + esc(x.row.id) + '"><span class="gc-lk-t">' + esc(x.info.text) + '</span>' +
+        '<button type="button" class="gc-lk-x" data-unlink="' + esc(x.row.id) + '" aria-label="Gỡ liên kết: ' + esc(x.info.text) + '">' + ui.icon('close', 'ic18') + '</button></span>';
+    }).join('') + '<button type="button" class="gc-lk-add" data-link-add>+ Gắn vào việc…</button>';
+  }
+  function onLinksClick(e) {
+    var u = e.target.closest('[data-unlink]');
+    if (u) {
+      var row = LP.store.find('DocLinks', u.getAttribute('data-unlink'));
+      if (row) { LP.links.detach(row); ui.toast('Đã gỡ liên kết.'); }
+      return;
+    }
+    if (!e.target.closest('[data-link-add]')) return;
+    var my = S, docId = S.doc.id;
+    LP.links.openPicker({
+      title: 'Gắn vào việc', multi: true, groups: LP.links.tree(),
+      isOn: function (t, id) { return !!LP.links.has(docId, t, id); },
+      onPick: function (t, id, wasOn) {
+        var cur = LP.links.has(docId, t, id);
+        if (wasOn && cur) LP.links.detach(cur); else if (!wasOn) LP.links.attach(docId, t, id);
+        if (S === my) { renderLinks(); renderList(); }
+      }
+    });
   }
 
   /* ---------- Lưu ---------- */

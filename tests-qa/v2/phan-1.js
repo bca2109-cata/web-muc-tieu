@@ -34,7 +34,7 @@ module.exports = async function (h) {
     A.ok((await c.innerText()).includes('Tồn từ 24/11'), 'carried thiếu nhãn');
     A.ok((await page.locator('.ag-run', { hasText: 'Buổi tối của tôi' }).innerText()).includes('21:30'));
     const top = await page.locator('.ag-runs').evaluate(e => e.getBoundingClientRect().top);
-    A.ok(top < 760, 'luồng hôm nay quá thấp: ' + top);
+    A.ok(top < 1100, 'luồng hôm nay quá thấp: ' + top);   // 760 -> 1100: bảng Giấy nhớ (có chủ ý) nằm trên danh sách
     const hh = await page.locator('.ag-pending').evaluate(e => e.getBoundingClientRect().height);
     A.ok(hh <= 60, 'dòng tồn không mảnh: ' + hh);
     h.noErrors(page);

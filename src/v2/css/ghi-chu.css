@@ -126,3 +126,31 @@
 }
 
 .gc-cutebar{margin:0 0 8px}
+
+/* ---------- Gắn vào việc (Ghi chú) và hộp chọn việc dùng chung với Agenda ---------- */
+.gc-docrow-l{font-size:12px;font-weight:600;color:var(--muted)}
+.gc-docrow-l.is-linked{color:var(--accent-deep)}
+.gc-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:6px 0 4px}
+.gc-links-l{font-size:12px;font-weight:700;color:var(--muted)}
+.gc-lk-chip{display:inline-flex;align-items:center;max-width:100%;min-height:34px;padding:0 2px 0 12px;border:1px solid var(--dash);border-radius:6px;background:var(--butter);color:var(--ink);font-size:13px;font-weight:700;transform:rotate(-.6deg)}
+.gc-lk-chip:nth-of-type(even){transform:rotate(.6deg)}
+.gc-lk-t{min-width:0;overflow-wrap:anywhere}
+.gc-lk-x{display:grid;place-items:center;flex:none;width:34px;height:34px;padding:0;border:0;border-radius:99px;background:transparent;color:var(--muted)}
+.gc-lk-x .icon{width:14px;height:14px}
+.gc-lk-x:hover,.gc-lk-x:focus-visible{background:rgba(255,255,255,.55);color:var(--q1)}
+.gc-lk-add{min-height:36px;padding:2px 14px;border:2px dashed var(--dash);border-radius:99px;background:transparent;color:var(--accent-deep);font:inherit;font-size:13px;font-weight:700}
+.gc-lk-add:hover{background:var(--accent-soft)}
+.gc-lk-add:focus-visible,.gc-lk-x:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.lk-find{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.lk-find input{flex:1;min-height:44px}
+.lk-list{max-height:min(52vh,420px);overflow:auto;padding-right:2px}
+.lk-gh{margin:12px 0 4px;font-family:var(--display);font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--muted)}
+.lk-opt{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 12px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;text-align:left}
+.lk-parent{font-weight:800}
+.lk-step{padding-left:32px;font-weight:600}
+.lk-opt:hover{background:var(--plain-bg)}
+.lk-opt.is-on{background:var(--accent-soft);color:var(--accent-deep)}
+.lk-opt:focus-visible{outline:3px solid var(--accent);outline-offset:-2px}
+.lk-t{flex:1;min-width:0;overflow-wrap:anywhere}
+.lk-ck{flex:none;width:22px;color:var(--ok)}
+.lk-set[hidden],.lk-opt[hidden],.lk-group[hidden],.lk-none[hidden]{display:none}

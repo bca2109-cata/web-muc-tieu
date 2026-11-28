@@ -53,3 +53,12 @@
 - `gioi-thieu.html` nạp thêm phông Mali, `so-tay.css`, `nut-giay.css`: tiêu đề viết tay, nút kiểu giấy như trong app.
 - Chụp lại 4 ảnh app trong `img/gioi-thieu/` (Agenda, Lịch, Ghi chú, Tổng kết có biểu đồ đường mới).
 - Nhánh `v2/nut-hoa` (thử nút + bông hoa / giấy note) bỏ, vì nút đã làm xong ở PR #21.
+
+## Giấy nhớ ở Agenda và Ghi chú gắn vào việc con (nhánh v2/giay-nho, chờ duyệt)
+- Dữ liệu: 2 sheet mới `Stickies` và `DocLinks` (xem mục 5 của hợp đồng chung và `TRIEN-KHAI-SHEET.md`). `setup()` tự tạo, không đụng dữ liệu cũ. `Docs.gs` thêm `peek` cho `docGet` để Agenda chỉ lấy đoạn đầu của tài liệu dài.
+- Agenda: bảng "Giấy nhớ" (chỉ hôm nay) dưới dải biểu đồ: ô ghi nhanh (mức, 5 loại, Enter để dán), lưới 6 cột, tờ nghiêng, băng dính, răng cưa, mức Quan trọng / Rất nghiêm trọng (tối đa 2 tờ, gỡ phải xác nhận), dán vào bước, tối đa 8 tờ + "+N tờ nữa".
+- Bước có giấy nhớ hiện nhãn cùng màu giấy; bước có ghi chú gắn thì bấm tên bước để mở khung giấy kẻ dòng (6 dòng đầu, chỉ đọc, link "Mở đầy đủ ở Ghi chú →"). Cả Checklist và Toàn cảnh.
+- Ghi chú: khối "Gắn vào việc" (chip, gỡ, hộp chọn có ô tìm và dấu ✓), danh sách ghi "gắn N bước" / "chưa gắn".
+- File mới: `js/core/links.js` (`LP.links`, dùng chung Agenda và Ghi chú), `tests-qa/v2/phan-9.js`. Ảnh: `docs/v2/anh/giay-nho-*.png`.
+- Ghi chú cho người duyệt: dữ liệu mẫu dán tờ rất nghiêm trọng vào bước "Cop lại lần cuối" (bước gần nhất với "copy số" trong mẫu Chia số AI Class).
+

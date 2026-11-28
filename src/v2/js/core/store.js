@@ -1,6 +1,6 @@
 /* V2 · kho dữ liệu trong bộ nhớ. Ghi lạc quan: cập nhật ngay trên màn hình, gửi lên Sheet theo hàng đợi.
    LP.store.get() -> { routines, routineItems, routineChecks, tasks, taskSteps, habits, habitLogs, goals, reviews,
-                       interruptions, daysOff, settings, docs }   (dòng đã xóa mềm bị lọc bỏ)
+                       interruptions, daysOff, settings, docs, stickies, docLinks }   (dòng đã xóa mềm bị lọc bỏ)
    Sự kiện: 'change:<Sheet>' (ví dụ change:Tasks), 'change' (mọi thay đổi), 'sync' (trạng thái lưu), 'ready'. */
 var LP = window.LP || (window.LP = {});
 

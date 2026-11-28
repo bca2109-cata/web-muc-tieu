@@ -188,6 +188,212 @@ LP.agenda = (function () {
       '<i class="ag-dot ag-d1"></i><i class="ag-dot ag-d2"></i><i class="ag-dot ag-d3"></i><i class="ag-dot ag-d4"></i></span>';
   }
 
+  /* ---------- Giấy nhớ và ghi chú gắn vào bước ---------- */
+  // Hình vẽ tay kiểu bút chì + màu nước (viewBox 120 như khung chào), dùng lại các filter lpw* của helloArt (định nghĩa trong ART_DEFS)
+  var PEN = '#7a4a60';
+  function inkSvg(body, size, cls) { return '<svg class="ag-ink ' + (cls || '') + '" viewBox="0 0 120 120" width="' + size + '" height="' + size + '" aria-hidden="true" focusable="false">' + body + '</svg>'; }
+  function inkWash(d, wash) {
+    return '<path d="' + d + '" fill="' + wash + '" opacity=".9" filter="url(#lpwc)"/><path d="' + d + '" fill="none" stroke="' + PEN + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" filter="url(#lpw1)"/>';
+  }
+  function inkPen(d, w) { return '<path d="' + d + '" fill="none" stroke="' + PEN + '" stroke-width="' + (w || 4.5) + '" stroke-linecap="round" stroke-linejoin="round" filter="url(#lpw1)"/>'; }
+  var SK_BODY = {
+    dungquen: function () {   // nơ buộc: buộc dây vào ngón tay để không quên
+      return inkWash('M60 62C42 38 14 38 14 58C14 80 42 80 60 62Z', '#ff7f9a') + inkWash('M60 62C78 38 106 38 106 58C106 80 78 80 60 62Z', '#ff7f9a') +
+        inkWash('M56 72L38 108L54 100L60 112L68 100L84 108L64 72Z', '#ffa3b8') + inkWash('M52 54C54 50 66 50 68 54L70 70C68 75 52 75 50 70Z', '#ff5f85');
+    },
+    nhacnho: function () {    // cái chuông
+      return inkWash('M60 16C40 16 32 36 32 58C32 76 24 84 16 92H104C96 84 88 76 88 58C88 36 80 16 60 16Z', '#ffc93c') + inkWash('M46 98C50 112 70 112 74 98Z', '#ff9f43') + inkPen('M60 16V8') + inkPen('M44 46C44 38 50 32 56 30', 3.5);
+    },
+    ytuong: function () {     // bóng đèn
+      return inkWash('M60 10C38 10 24 26 24 46C24 60 32 66 38 76V86H82V76C88 66 96 60 96 46C96 26 82 10 60 10Z', '#ffe066') + inkPen('M42 98H78M48 109H72') + inkPen('M50 62L56 46L64 62L70 46', 4) + inkPen('M8 28L18 34M112 28L102 34M6 58H16M114 58H104', 4);
+    },
+    canhoi: function () {     // bong bóng hỏi
+      return inkWash('M20 22C20 14 24 12 32 12H88C96 12 100 14 100 22V70C100 78 96 80 88 80H58L36 104L38 80H32C24 80 20 78 20 70Z', '#8cc8ff') + inkPen('M46 38C46 22 76 22 76 38C76 50 60 50 60 62', 5.5) + '<circle cx="60" cy="71" r="3.6" fill="' + PEN + '" filter="url(#lpw1)"/>';
+    },
+    canhan: function () {     // ngôi nhà nhỏ
+      return inkWash('M14 58L60 16L106 58H96V102H24V58Z', '#ffa3bd') + inkWash('M50 102V74H70V102Z', '#ffd9a8') + inkPen('M14 58L60 16L106 58', 5);
+    }
+  };
+  function skIcon(kind, size) { return inkSvg((SK_BODY[kind] || SK_BODY.nhacnho)(), size || 30, 'ag-ink-k'); }
+  function skPin(size) { return inkSvg(inkWash('M40 12H80L76 48C92 56 96 68 96 74H24C24 68 28 56 44 48Z', '#ff6f91') + inkPen('M60 74V110') + inkPen('M46 26H62', 4), size || 28, 'ag-ink-pin'); }
+  function noteIc(size) {
+    return inkSvg(inkWash('M26 14H92C98 14 100 18 100 24V100C100 106 96 108 90 108H26Z', '#ffb3cf') + inkPen('M44 14V108') + inkPen('M54 40H88M54 58H88M54 76H80', 4) + inkPen('M18 30H34M18 52H34M18 74H34M18 96H34', 4), size || 16, 'ag-ink-note');
+  }
+
+  var SK_KINDS = { dungquen: 'Đừng quên', nhacnho: 'Nhắc nhở', ytuong: 'Ý tưởng', canhoi: 'Cần hỏi', canhan: 'Cá nhân' };
+  var SK_KIND_ORDER = ['dungquen', 'nhacnho', 'ytuong', 'canhoi', 'canhan'];
+  var SK_LEVELS = ['Thường', 'Quan trọng', 'Rất nghiêm trọng'];
+  var SK_TILT = [-1.3, 1.4, -1.5, 1.2, -1.2, 1.5];
+  var SK_MAX_SHOW = 8, SK_MAX_L2 = 2, SK_L2_FULL = 'Đã có 2 tờ rất nghiêm trọng. Hạ bớt một tờ trước nhé.';
+
+  // Giấy nhớ còn dán: rất nghiêm trọng trước, rồi quan trọng, rồi thường; cùng mức thì tờ mới trước (cùng giờ thì tờ ghi sau trước)
+  function stickyList() {
+    var all = S().stickies;
+    return all.map(function (s, i) { return { s: s, i: i }; }).filter(function (x) { return !x.s.removed_at; }).sort(function (a, b) {
+      var d = num(b.s.level) - num(a.s.level); if (d) return d;
+      var ca = String(a.s.created_at || ''), cb = String(b.s.created_at || '');
+      return ca === cb ? b.i - a.i : ca < cb ? 1 : -1;
+    }).map(function (x) { return x.s; });
+  }
+  function l2Count(exceptId) { return stickyList().filter(function (s) { return num(s.level) === 2 && s.id !== exceptId; }).length; }
+  function skShort(t) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > 24 ? t.slice(0, 23).trimEnd() + '…' : t; }
+  function skTarget(s) { return s.ref_type ? LP.links.resolve(s.ref_type, s.ref_id) : null; }
+  function refKey(r) { return r.t + ':' + r.id; }
+  function refsAttr(refs) { return refs.map(refKey).map(esc).join(' '); }
+  function taskRefs(task, step) { return step ? [{ t: 'task_step', id: step.id }, { t: 'task', id: task.id }] : [{ t: 'task', id: task.id }]; }
+  function tonRefs(o) { return o.kind === 'item' ? [{ t: 'routine_item', id: o.e.itemId }] : taskRefs(o.task, o.step); }
+
+  // Nhãn nhỏ cùng màu giấy ngay sau tên bước
+  function skBadges(refs) {
+    var set = {}; refs.forEach(function (r) { set[refKey(r)] = 1; });
+    var list = stickyList().filter(function (s) { return s.ref_type && set[s.ref_type + ':' + s.ref_id]; });
+    if (!list.length) return '';
+    return '<span class="ag-sk-badges">' + list.map(function (s) {
+      return '<span class="ag-sk-badge ag-sk-k-' + esc(s.kind) + (num(s.level) === 2 ? ' is-l2' : '') + '" title="' + esc(s.text) + '">' + skIcon(s.kind, 16) + '<span>' + esc(skShort(s.text)) + '</span></span>';
+    }).join('') + '</span>';
+  }
+  // Tên bước. Có ghi chú gắn: tên bấm được (mở/đóng khung ghi chú), kèm sổ nhỏ và mũi tên. Không có: chữ thường.
+  function rowTitle(cute, title, refs) {
+    var notes = LP.links.docsFor(refs), key = refKey(refs[0]), open = !!st.notesOpen[key], t;
+    if (notes.length) {
+       // span role=button (không dùng <button>) để tên bước còn xuống dòng được trong cột hẹp
+      t = '<span role="button" tabindex="0" class="ag-note-toggle" data-act="notes" data-nk="' + esc(key) + '" data-fk="nt|' + esc(key) + '" aria-expanded="' + open + '" title="' + (open ? 'Đóng ghi chú' : 'Xem ghi chú') + '">' +
+        '<span class="ag-nt-t">' + esc(title) + '</span>' + noteIc(16) + '<span class="ag-nt-ar" aria-hidden="true">' + (open ? '▴' : '▾') + '</span></span>';
+    } else t = esc(title);
+    return cute + t + skBadges(refs);
+  }
+  function needPeek(docId) {
+    if (st.peek[docId]) return;
+    st.peek[docId] = 'loading';
+    var mine = st;
+    (LP.views && LP.views.docPeek ? LP.views.docPeek(docId) : Promise.reject()).then(function (v) { if (st === mine) { st.peek[docId] = v; schedule(); } }, function () { if (st === mine) { st.peek[docId] = 'err'; schedule(); } });
+  }
+  // Khung ghi chú: giấy kẻ dòng, tối đa 6 dòng đầu, chỉ đọc. Nhiều ghi chú thì xếp chồng.
+  function notesFrame(refs) {
+    var key = refKey(refs[0]);
+    if (!st.notesOpen[key]) return '';
+    var notes = LP.links.docsFor(refs);
+    if (!notes.length) return '';
+    return '<div class="ag-notes" role="region" aria-label="Ghi chú gắn vào bước" data-nk="' + esc(key) + '">' + notes.map(function (n) {
+      var p = st.peek[n.doc.id]; needPeek(n.doc.id);
+      var body = p && p !== 'loading' && p !== 'err'
+        ? p.lines.map(function (l) { return '<p class="ag-note-l' + (l.h ? ' is-h' : '') + '">' + esc(l.t) + '</p>'; }).join('') || '<p class="ag-note-l muted">Ghi chú còn trống.</p>'
+        : '<p class="ag-note-l muted">' + (p === 'err' ? 'Chưa mở được ghi chú.' : 'Đang mở ghi chú…') + '</p>';
+      return '<article class="ag-note"><h4 class="ag-note-h">' + esc(n.doc.title || 'Chưa đặt tên') + '</h4>' + body +
+        '<a class="ag-note-more" href="#/ghi-chu?doc=' + encodeURIComponent(n.doc.id) + '" data-doc="' + esc(n.doc.id) + '">Mở đầy đủ ở Ghi chú →</a></article>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- Bảng Giấy nhớ (chỉ khi xem hôm nay) ---------- */
+  function skAddHtml() {
+    return '<div class="ag-sk-add" role="group" aria-label="Ghi nhanh giấy nhớ">' +
+      '<span class="ag-sk-lvw"><select class="ag-sk-level is-l' + st.skLevel + '" data-sk-level data-fk="sk-level" aria-label="Mức">' + SK_LEVELS.map(function (n, i) { return '<option value="' + i + '"' + (st.skLevel === i ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select><span class="ag-sk-caret" aria-hidden="true">▾</span></span>' +
+      '<span class="ag-sk-kinds" role="group" aria-label="Loại giấy nhớ">' + SK_KIND_ORDER.map(function (k) {
+        return '<button type="button" class="ag-sk-kb ag-sk-k-' + k + (st.skKind === k ? ' is-on' : '') + '" data-act="sk-kind" data-kind="' + k + '" aria-pressed="' + (st.skKind === k) + '" aria-label="' + SK_KINDS[k] + '" title="' + SK_KINDS[k] + '" data-fk="skk|' + k + '">' + skIcon(k, 26) + '</button>';
+      }).join('') + '</span>' +
+      '<input type="text" class="input ag-sk-input" data-sk-input data-fk="sk-input" maxlength="140" enterkeyhint="done" autocomplete="off" placeholder="!!!! Không được quên…" aria-label="Nội dung giấy nhớ" value="' + esc(st.skText) + '"></div>';
+  }
+  function skNote(s, i, shake) {
+    var lv = num(s.level), tgt = skTarget(s), k = SK_KINDS[s.kind] ? s.kind : 'nhacnho';
+    var rot = lv === 2 ? '-1deg' : SK_TILT[i % SK_TILT.length] + 'deg';
+    var foot = tgt ? '<div class="ag-sk-pasted"><button type="button" class="ag-sk-goto" data-act="sk-goto" data-sk="' + esc(s.id) + '">Dán vào: <b>' + esc(tgt.short) + '</b></button>' +
+      '<button type="button" class="ag-sk-unpaste" data-act="sk-unpaste" data-sk="' + esc(s.id) + '" aria-label="Bỏ dán: ' + esc(skShort(s.text)) + '">Bỏ dán</button></div>' : '';
+    return '<li class="ag-sk-note ag-sk-k-' + k + (lv === 2 ? ' is-l2' + (shake ? ' is-shake' : '') : lv === 1 ? ' is-l1' : '') + '" style="--rot:' + rot + '" data-sk="' + esc(s.id) + '" data-level="' + lv + '">' +
+      '<span class="ag-sk-tape" aria-hidden="true"></span><div class="ag-sk-paper">' +
+      '<button type="button" class="ag-sk-x" data-act="sk-remove" data-sk="' + esc(s.id) + '" aria-label="Gỡ giấy nhớ: ' + esc(skShort(s.text)) + '" title="Gỡ giấy nhớ"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>' +
+      '<div class="ag-sk-body"><span class="ag-sk-ic" title="' + SK_KINDS[k] + '">' + skIcon(k, lv === 2 ? 38 : 32) + '</span><p class="ag-sk-text">' + esc(s.text) + '</p></div>' +
+      (lv === 2 ? '<span class="ag-sk-stamp">RẤT NGHIÊM TRỌNG</span>' : lv === 1 ? '<span class="ag-sk-lv">' + icon('flag', 'ic18') + 'Quan trọng</span>' : '') +
+      '<div class="ag-sk-foot">' + foot + '<button type="button" class="ag-sk-more" data-act="sk-more" data-sk="' + esc(s.id) + '" aria-label="Tùy chọn giấy nhớ: ' + esc(skShort(s.text)) + '">' + MORE + '</button></div>' +
+      '</div></li>';
+  }
+  function stickiesHtml() {
+    if (st.date !== D.today()) return '';
+    var all = stickyList(), n = all.length, shown = st.skAll ? all : all.slice(0, SK_MAX_SHOW), shake = st.shake;
+    var h = '<section class="card ag-sk" aria-label="Giấy nhớ"><div class="ag-sk-head"><h2 class="ag-sk-h">' + skPin(26) + '<span>Giấy nhớ · <span class="num">' + n + '</span> tờ</span></h2>' + skAddHtml() + '</div>';
+    if (!n) h += '<p class="ag-sk-empty">Chưa có giấy nhớ nào. Nghĩ ra gì thì ghi vào ô bên phải.</p>';
+    else {
+      h += '<ul class="ag-sk-grid">' + shown.map(function (s, i) { return skNote(s, i, shake); }).join('') + '</ul>';
+      if (n > SK_MAX_SHOW) h += '<div class="ag-sk-rest"><button type="button" class="chip" data-act="sk-all" data-fk="sk-all" aria-expanded="' + !!st.skAll + '">' + (st.skAll ? 'Thu gọn' : '+' + (n - SK_MAX_SHOW) + ' tờ nữa') + '</button></div>';
+    }
+    return h + '</section>';
+  }
+
+  function skAdd() {
+    var inp = st.el.querySelector('[data-sk-input]'), text = inp ? inp.value.replace(/\s+/g, ' ').trim() : '';
+    if (!text) { LP.ui.toast('Viết nội dung giấy nhớ trước đã'); if (inp) inp.focus(); return; }
+    if (st.skLevel === 2 && l2Count() >= SK_MAX_L2) { LP.ui.toast(SK_L2_FULL); return; }
+    var level = st.skLevel;
+    st.skText = ''; st.skLevel = 0; inp.value = '';   // ô trống lại, mức về Thường cho tờ sau
+    LP.store.upsert('Stickies', { text: text, kind: st.skKind, level: level, ref_type: '', ref_id: '', created_at: D.stamp(), removed_at: '' });
+  }
+  function skSetLevel(s, lv) {
+    if (num(s.level) === lv) return;
+    if (lv === 2 && l2Count(s.id) >= SK_MAX_L2) { LP.ui.toast(SK_L2_FULL); return; }
+    LP.store.upsert('Stickies', Object.assign({}, s, { level: lv }));
+  }
+  function skRemove(s) {
+    function go() {
+      var prev = Object.assign({}, s);
+      LP.store.upsert('Stickies', Object.assign({}, s, { removed_at: D.stamp() }));
+      LP.ui.toast('Đã gỡ giấy nhớ.', { actionLabel: 'Hoàn tác', actionIcon: 'back', action: function () { LP.store.upsert('Stickies', prev); } });
+    }
+    if (num(s.level) === 2) {
+      LP.ui.confirm('Gỡ giấy nhớ rất nghiêm trọng?', 'Tờ "' + skShort(s.text) + '" đang đánh dấu rất nghiêm trọng. Gỡ khỏi bảng thật không?', { ok: 'Gỡ giấy nhớ', danger: true }).then(function (yes) { if (yes) go(); });
+    } else go();
+  }
+  // Danh sách bước hôm nay để dán: Daily (bước của lượt hôm nay) và Ad-hoc / Personal (bước có ngày làm hôm nay), nhóm theo việc lớn
+  function pasteGroups() {
+    var daily = [], adhoc = [], personal = [], byTask = {};
+    (st.cur ? st.cur.cards : []).forEach(function (c) {
+      var steps = sortedItems(unitsOf(c)).map(function (u) { return u.m ? { type: 'routine_item', id: u.m.item.id, title: u.m.item.title } : { type: 'routine_item', id: u.o.e.itemId, title: u.o.title }; });
+      daily.push({ type: 'routine', id: c.routine.id, title: c.routine.name, steps: steps });
+    });
+    (st.cur ? st.cur.tasks : []).forEach(function (x) {
+      var p = byTask[x.task.id];
+      if (!p) { p = byTask[x.task.id] = { type: 'task', id: x.task.id, title: x.task.title, steps: [] }; (x.task.kind === 'canhan' ? personal : adhoc).push(p); }
+      if (x.step) p.steps.push({ type: 'task_step', id: x.step.id, title: x.step.title });
+    });
+    return [{ key: 'daily', title: 'DAILY', parents: daily }, { key: 'adhoc', title: 'AD-HOC', parents: adhoc }, { key: 'personal', title: 'PERSONAL', parents: personal }];
+  }
+  function skPaste(s) {
+    LP.links.openPicker({
+      title: 'Dán vào bước', groups: pasteGroups(),
+      isOn: function (t, id) { return s.ref_type === t && s.ref_id === id; },
+      onPick: function (t, id) { LP.store.upsert('Stickies', Object.assign({}, s, { ref_type: t, ref_id: id })); LP.ui.toast('Đã dán giấy nhớ vào bước.'); }
+    });
+  }
+  function skMenu(s) {
+    var lv = num(s.level);
+    var m = LP.ui.sheet('Giấy nhớ', '<p class="ag-sk-sheet-t">' + esc(s.text) + '</p>' +
+      '<div class="seg ag-sk-seg" role="radiogroup" aria-label="Mức độ">' + SK_LEVELS.map(function (n, i) {
+        return '<label><input type="radio" name="sk-lv" value="' + i + '"' + (i === lv ? ' checked' : '') + '><span class="imp-opt"><small>' + n + '</small></span></label>';
+      }).join('') + '</div>' +
+      '<div class="choice-list"><button type="button" class="btn" data-m="paste">' + icon('tag', 'ic18') + 'Dán vào bước…</button>' +
+      '<button type="button" class="btn btn-danger" data-m="remove">' + icon('close', 'ic18') + 'Gỡ giấy nhớ</button></div>');
+    m.el.addEventListener('change', function (e) {
+      if (!e.target.matches('input[name="sk-lv"]')) return;
+      var v = parseInt(e.target.value, 10); m.close(); skSetLevel(LP.store.find('Stickies', s.id) || s, v);
+    });
+    m.el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-m]'); if (!b) return;
+      var cur = LP.store.find('Stickies', s.id) || s; m.close();
+      if (b.getAttribute('data-m') === 'paste') skPaste(cur); else skRemove(cur);
+    });
+  }
+  function skGoto(s) {
+    var key = s.ref_type + ':' + s.ref_id;
+    function look() { return st.el.querySelector('[data-refs~="' + key.replace(/"/g, '') + '"]'); }
+    var el = look();
+    if (!el) {   // khối Daily đã xong đang thu gọn: mở ra rồi tìm lại
+      var rid = s.ref_type === 'routine' ? s.ref_id : s.ref_type === 'routine_item' ? ((LP.store.find('RoutineItems', s.ref_id) || {}).routine_id) : '';
+      if (rid) { st.open[rid] = true; render(); el = look(); }
+    }
+    if (!el) { LP.ui.toast('Bước này không có trong danh sách hôm nay.'); return; }
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    el.classList.add('is-found'); setTimeout(function () { el.classList.remove('is-found'); }, 2100);
+  }
+
   /* ---------- Đầu trang ---------- */
   function headHtml(extra) {
     var d = st.date, t = D.today(), pills = '';
@@ -326,15 +532,15 @@ LP.agenda = (function () {
     return its.map(function (it) { return lbl + (it.time ? ' ' + it.time : '') + ' · ' + it.title; }).join('  |  ');
   }
   function itemRow(run, m) {
-    var s = timeState(m.time, m.done), r = run.routine;
+    var s = timeState(m.time, m.done), r = run.routine, refs = [{ t: 'routine_item', id: m.item.id }];
     var doneAt = m.done && m.check && m.check.done_at ? 'xong lúc ' + m.check.done_at.slice(11, 16) : '';
     var sub = [m.item.note, doneAt].filter(Boolean).join(' · ');
     var link = m.item.link ? '<a class="ag-link" href="' + esc(m.item.link) + '" target="_blank" rel="noopener" aria-label="Mở liên kết: ' + esc(m.item.title) + '">' + icon('doc', 'ic18') + '</a>' : '';
-    return '<li class="ag-item' + (m.done ? ' is-done' : '') + stateCls(s) + '">' +
+    return '<li class="ag-item' + (m.done ? ' is-done' : '') + stateCls(s) + '" data-refs="' + refsAttr(refs) + '">' +
       tickBtn('tick-item', 'data-r="' + esc(r.id) + '" data-i="' + esc(m.item.id) + '" data-d="' + esc(m.runDate) + '"', m.done, m.item.title, 'i|' + r.id + '|' + m.item.id) +
       '<span class="ag-time num">' + esc(m.time || '') + '</span>' +
-      '<div class="ag-main"><div class="ag-title">' + tam_cute(m.item.title) + esc(m.item.title) + '</div>' + (sub ? '<div class="ag-sub">' + esc(sub) + '</div>' : '') + '</div>' +
-      '<div class="ag-aside">' + statePill(s) + link + '</div></li>';
+      '<div class="ag-main"><div class="ag-title">' + rowTitle(tam_cute(m.item.title), m.item.title, refs) + '</div>' + (sub ? '<div class="ag-sub">' + esc(sub) + '</div>' : '') + '</div>' +
+      '<div class="ag-aside">' + statePill(s) + link + '</div>' + notesFrame(refs) + '</li>';
   }
   function docLink(r) {
     return r.doc_id ? '<button type="button" class="chip" data-act="doc" data-doc="' + esc(r.doc_id) + '" data-head="' + esc(r.heading_id || '') + '">' + icon('note', 'ic18') + 'Ghi chú</button>' : '';
@@ -346,22 +552,22 @@ LP.agenda = (function () {
         '<span class="txt">' + esc(r.name) + ' · xong' + (ri.last ? ' lúc ' + esc(ri.last) : '') + '</span>' +
         '<span class="flowers" aria-hidden="true">' + LP.flowers.html('sakura', 20, 1) + LP.flowers.html('daisy', 18, 4, 'overlap') + '</span></button>';
     }
-    var tl = ri.c.fake ? '' : tomorrowLine(run);
-    return '<section class="card ag-run' + (ri.fin ? ' is-done' : '') + '" aria-label="' + esc(r.name) + '">' +
-      '<div class="ag-sec-head"><h2>' + tam_cute(r.name, 'clipboard') + esc(r.name) + '</h2>' + LP.ui.importance(r.importance) +
+    var tl = ri.c.fake ? '' : tomorrowLine(run), rrefs = [{ t: 'routine', id: r.id }];
+    return '<section class="card ag-run' + (ri.fin ? ' is-done' : '') + '" aria-label="' + esc(r.name) + '" data-refs="' + refsAttr(rrefs) + '">' +
+      '<div class="ag-sec-head"><h2>' + rowTitle(tam_cute(r.name, 'clipboard'), r.name, rrefs) + '</h2>' + LP.ui.importance(r.importance) +
       (run.remainDays != null ? pill('còn ' + run.remainDays + ' ngày', 'note') : '') +
       '<span class="num">' + ri.c.done + '/' + ri.c.total + '</span>' + docLink(r) +
       (ri.fin ? '<button type="button" class="icon-btn" data-act="collapse" data-run="' + esc(r.id) + '" aria-label="Thu gọn">' + icon('up') + '</button>' : '') + '</div>' +
-      '<ul class="ag-ul">' + ri.items.map(function (u) { return u.m ? itemRow(run, u.m) : tonRow(u.o); }).join('') + '</ul>' +
+      notesFrame(rrefs) + '<ul class="ag-ul">' + ri.items.map(function (u) { return u.m ? itemRow(run, u.m) : tonRow(u.o); }).join('') + '</ul>' +
       (tl ? '<p class="ag-run-foot">' + esc(tl) + '</p>' : '') + '</section>';
   }
   // Mục đã quyết làm hôm nay, nằm trong khối của nó, đúng giờ (hoặc giờ đã đặt), kèm nhãn nhỏ "Tồn từ dd/mm"
   function tonRow(o) {
-    var t = o.setTime || o.origTime, s = timeState(t, o.done);
-    return '<li class="ag-item' + (o.done ? ' is-done' : '') + stateCls(s) + '">' + tickBtn('tick-left', 'data-key="' + esc(o.key) + '"', o.done, o.title, o.key) +
+    var t = o.setTime || o.origTime, s = timeState(t, o.done), refs = tonRefs(o);
+    return '<li class="ag-item' + (o.done ? ' is-done' : '') + stateCls(s) + '" data-refs="' + refsAttr(refs) + '">' + tickBtn('tick-left', 'data-key="' + esc(o.key) + '"', o.done, o.title, o.key) +
       '<span class="ag-time num">' + esc(t || '') + '</span>' +
-      '<div class="ag-main"><div class="ag-title">' + tam_cute(o.title) + esc(o.title) + '</div>' + (o.setTime ? '<div class="ag-sub">đã xếp ' + esc(o.setTime) + '</div>' : '') + '</div>' +
-      '<div class="ag-aside">' + pill('Tồn từ ' + D.fmt(o.from), 'note') + (o.done ? '' : statePill(s) + skipBtn(o)) + '</div></li>';
+      '<div class="ag-main"><div class="ag-title">' + rowTitle(tam_cute(o.title), o.title, refs) + '</div>' + (o.setTime ? '<div class="ag-sub">đã xếp ' + esc(o.setTime) + '</div>' : '') + '</div>' +
+      '<div class="ag-aside">' + pill('Tồn từ ' + D.fmt(o.from), 'note') + (o.done ? '' : statePill(s) + skipBtn(o)) + '</div>' + notesFrame(refs) + '</li>';
   }
   function skipBtn(o) {
     if (readOnly()) return '';
@@ -378,13 +584,13 @@ LP.agenda = (function () {
   }
   function tonFlag(t) { return t.carried_from && t.carried_from < st.date ? pill('Tồn từ ' + D.fmt(t.carried_from), 'note') : ''; }
   function taskRow(x) {
-    var t = x.task, s = timeState(x.time, x.done), id = t.id, sid = x.step ? x.step.id : '';
+    var t = x.task, s = timeState(x.time, x.done), id = t.id, sid = x.step ? x.step.id : '', refs = taskRefs(t, x.step);
     var attrs = 'data-task="' + esc(id) + '" data-step="' + esc(sid) + '"';
-    return '<li class="ag-item' + (x.done ? ' is-done' : '') + stateCls(s) + '">' + tickBtn('tick-task', attrs, x.done, x.title, 't|' + id + '|' + sid) +
+    return '<li class="ag-item' + (x.done ? ' is-done' : '') + stateCls(s) + '" data-refs="' + refsAttr(refs) + '">' + tickBtn('tick-task', attrs, x.done, x.title, 't|' + id + '|' + sid) +
       (x.time ? '<span class="ag-time num">' + esc(x.time) + '</span>' : '') +
-      '<div class="ag-main"><div class="ag-title">' + tam_cute(x.title) + esc(x.title) + '</div><div class="ag-sub">' + esc(taskInfoSub(x)) + '</div></div>' +
+      '<div class="ag-main"><div class="ag-title">' + rowTitle(tam_cute(x.title), x.title, refs) + '</div><div class="ag-sub">' + esc(taskInfoSub(x)) + '</div></div>' +
       '<div class="ag-aside">' + tonFlag(t) + statePill(s) + LP.ui.importance(t.importance) + LP.ui.urgency(T.urgency(t, st.date)) +
-      (readOnly() ? '' : '<button type="button" class="icon-btn ag-more" data-act="more" ' + attrs + ' aria-label="Thêm tùy chọn: ' + esc(x.title) + '">' + MORE + '</button>') + '</div></li>';
+      (readOnly() ? '' : '<button type="button" class="icon-btn ag-more" data-act="more" ' + attrs + ' aria-label="Thêm tùy chọn: ' + esc(x.title) + '">' + MORE + '</button>') + '</div>' + notesFrame(refs) + '</li>';
   }
   function habitsDue() {
     return S().habits.filter(function (h) { return truthy(h.active) && ST.habitDue(h, st.date); })
@@ -435,11 +641,11 @@ LP.agenda = (function () {
   function tlRow(r) {
     var s = r.state || {};
     var status = r.done ? pill('Xong', 'ok') : s.late != null ? pill(lateText(s.late), 'late') : s.due ? '<span class="pill ag-pill-due">Đến giờ</span>' : pill('Chưa làm', 'undone');
-    return '<div class="ag-tl-row' + (r.done ? ' is-done' : '') + stateCls(s) + '">' +
+    return '<div class="ag-tl-row' + (r.done ? ' is-done' : '') + stateCls(s) + '"' + (r.refs ? ' data-refs="' + refsAttr(r.refs) + '"' : '') + '>' +
       '<div class="ag-c-time num' + (r.est ? ' is-est' : '') + '">' + (r.time ? (r.est ? '~' : '') + esc(r.time) : '') + '</div>' +
-      '<div class="ag-c-main">' + r.tick + '<div class="ag-main"><div class="ag-title">' + tam_cute(r.title) + esc(r.title) + (r.flag ? ' ' + r.flag : '') + '</div>' + (r.sub ? '<div class="ag-sub">' + esc(r.sub) + '</div>' : '') + '</div></div>' +
+      '<div class="ag-c-main">' + r.tick + '<div class="ag-main"><div class="ag-title">' + (r.refs ? rowTitle(tam_cute(r.title), r.title, r.refs) : tam_cute(r.title) + esc(r.title)) + (r.flag ? ' ' + r.flag : '') + '</div>' + (r.sub ? '<div class="ag-sub">' + esc(r.sub) + '</div>' : '') + '</div></div>' +
       '<div class="ag-c-meta"><span class="ag-c-belong">' + esc(r.belong || '') + '</span><span class="ag-c-level">' + (r.hearts || '') + (r.urg || '') + '</span><span class="ag-c-due">' + esc(r.due || '') + '</span></div>' +
-      '<div class="ag-c-status">' + status + '</div>' + (r.extra ? '<div class="ag-c-place">' + r.extra + '</div>' : '') + '</div>';
+      '<div class="ag-c-status">' + status + '</div>' + (r.extra ? '<div class="ag-c-place">' + r.extra + '</div>' : '') + (r.refs ? notesFrame(r.refs) : '') + '</div>';
   }
   function segOf(min) { return min < 720 ? 'SÁNG' : min <= 1050 ? 'CHIỀU' : 'TỐI'; }
 
@@ -455,6 +661,7 @@ LP.agenda = (function () {
         prevEst = num(m.item.est_min) || 15;
         var row = {
           t: min, time: min == null ? '' : D.minToTime(min), est: est, done: m.done, state: timeState(m.time, m.done), title: m.item.title, sub: m.item.note || '',
+          refs: [{ t: 'routine_item', id: m.item.id }],
           belong: r.name, hearts: LP.ui.importance(r.importance), due: r.done_before ? 'trước ' + r.done_before : '',
           tick: tickBtn('tick-item', 'data-r="' + esc(r.id) + '" data-i="' + esc(m.item.id) + '" data-d="' + esc(m.runDate) + '"', m.done, m.item.title, 'i|' + r.id + '|' + m.item.id)
         };
@@ -464,6 +671,7 @@ LP.agenda = (function () {
         var t = o.setTime || o.origTime, min = D.timeToMin(t);
         var row = {
           t: min, time: t || '', done: o.done, state: timeState(t, o.done), title: o.title, flag: pill('Tồn từ ' + D.fmt(o.from), 'note'), sub: '',
+          refs: tonRefs(o),
           belong: r.name, hearts: LP.ui.importance(r.importance), due: '',
           tick: tickBtn('tick-left', 'data-key="' + esc(o.key) + '"', o.done, o.title, o.key),
           extra: o.done || ro ? '' : (o.setTime ? '<button type="button" class="btn btn-soft" data-act="unplace" data-key="' + esc(o.key) + '">Bỏ giờ</button> ' : '') + skipBtn(o)
@@ -477,6 +685,7 @@ LP.agenda = (function () {
       var row = {
         t: D.timeToMin(x.time), time: x.time || '', done: x.done, state: timeState(x.time, x.done), title: x.title,
         flag: tonFlag(t), sub: x.step ? (t.kind === 'canhan' ? 'Personal: ' : 'Ad-hoc: ') + t.title : (t.requester ? 'Người đặt: ' + t.requester : ''),
+        refs: taskRefs(t, x.step),
         belong: t.kind === 'canhan' ? 'Personal' : 'Ad-hoc', hearts: LP.ui.importance(t.importance), urg: LP.ui.urgency(T.urgency(t, st.date)),
         due: t.due_date ? 'Hạn ' + D.fmt(t.due_date) + (t.due_time ? ' ' + t.due_time : '') : '',
         tick: tickBtn('tick-task', attrs, x.done, x.title, 't|' + t.id + '|' + sid)
@@ -518,7 +727,9 @@ LP.agenda = (function () {
   function render() {
     if (!st || sub) return;
     var y = window.scrollY, ae = document.activeElement, fk = ae && ae.getAttribute ? ae.getAttribute('data-fk') : null;
+    var typed = st.el.querySelector('[data-sk-input]'); if (typed) st.skText = typed.value;   // giữ chữ đang gõ dở khi vẽ lại
     var cards = buildCards(R.runsFor(st.date), leftEntries()), tasks = T.tasksFor(st.date), habits = habitsDue();
+    st.cur = { cards: cards, tasks: tasks };
     st.lastNow = D.now();
     (function () {   // số liệu cho lời chào (cùng cách đếm với vòng Hoàn thành)
       var dn = 0, tt = 0;
@@ -526,8 +737,9 @@ LP.agenda = (function () {
       tasks.forEach(function (x) { tt++; if (x.done) dn++; });
       st.tot = tt; st.left = tt - dn;
     })();
-    st.el.innerHTML = '<div class="ag">' + headHtml(pendingLine()) + chartsHtml(cards, tasks) + switchHtml() +
+    st.el.innerHTML = '<div class="ag">' + headHtml(pendingLine()) + chartsHtml(cards, tasks) + stickiesHtml() + switchHtml() +
       (st.mode === 'overview' ? overviewHtml(cards, tasks, habits) : checklistHtml(cards, tasks, habits)) + '</div>';
+    st.shake = false;   // rung nhẹ đúng một lần khi mở Agenda
     if (fk) {
       var cand = st.el.querySelectorAll('[data-fk]');
       for (var i = 0; i < cand.length; i++) if (cand[i].getAttribute('data-fk') === fk) { try { cand[i].focus({ preventScroll: true }); } catch (e) { /* bỏ qua */ } break; }
@@ -660,7 +872,14 @@ LP.agenda = (function () {
     'unplace-task': function (b) { clearTaskTime(b.getAttribute('data-task'), b.getAttribute('data-step')); },
     doc: function (b) { LP.ui.docSheet(b.getAttribute('data-doc'), b.getAttribute('data-head')); },
     add: function (b) { if (LP.quickAdd && LP.quickAdd.open) LP.quickAdd.open(b.getAttribute('data-kind')); },
-    more: function (b) { taskMenu(b.getAttribute('data-task'), b.getAttribute('data-step')); }
+    more: function (b) { taskMenu(b.getAttribute('data-task'), b.getAttribute('data-step')); },
+    notes: function (b) { var k = b.getAttribute('data-nk'); st.notesOpen[k] = !st.notesOpen[k]; render(); },
+    'sk-kind': function (b) { st.skKind = b.getAttribute('data-kind'); render(); },
+    'sk-all': function () { st.skAll = !st.skAll; render(); },
+    'sk-remove': function (b) { var s = LP.store.find('Stickies', b.getAttribute('data-sk')); if (s) skRemove(s); },
+    'sk-more': function (b) { var s = LP.store.find('Stickies', b.getAttribute('data-sk')); if (s) skMenu(s); },
+    'sk-unpaste': function (b) { var s = LP.store.find('Stickies', b.getAttribute('data-sk')); if (s) LP.store.upsert('Stickies', Object.assign({}, s, { ref_type: '', ref_id: '' })); },
+    'sk-goto': function (b) { var s = LP.store.find('Stickies', b.getAttribute('data-sk')); if (s) skGoto(s); }
   };
 
   function cancelWithUndo(task) {
@@ -669,6 +888,14 @@ LP.agenda = (function () {
     LP.ui.toast('Đã hủy việc "' + task.title + '".', { actionLabel: 'Hoàn tác', actionIcon: 'back', action: function () { LP.store.upsert('Tasks', prev); } });
   }
 
+  function onKey(ev) {
+    if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('[data-sk-input]') && !ev.isComposing) { ev.preventDefault(); skAdd(); }
+    else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.ag-note-toggle')) { ev.preventDefault(); ACTIONS.notes(ev.target); }
+  }
+  function onChange(ev) {
+    var t = ev.target;
+    if (t.matches && t.matches('[data-sk-level]')) { st.skLevel = parseInt(t.value, 10) || 0; var typed = st.el.querySelector('[data-sk-input]'); if (typed) st.skText = typed.value; render(); }
+  }
   function onClick(ev) {
     var b = ev.target.closest('[data-act]');
     if (!b || b.disabled || !st || !st.el.contains(b)) return;
@@ -753,8 +980,11 @@ LP.agenda = (function () {
     if (sub === 'soat') return LP.soat.mount(el, params);
     var d = params.date && D.isValid(params.date) ? params.date : D.today();
     st = { el: el, date: d, mode: lsGet(MODE_KEY, 'checklist') === 'overview' ? 'overview' : 'checklist', order: lsGet(ORDER_KEY, 'asc') === 'desc' ? 'desc' : 'asc',
-      snapOrder: [], snapMap: {}, stepOf: {}, prevSt: {}, open: {}, dirty: false, lastNow: '' };
+      snapOrder: [], snapMap: {}, stepOf: {}, prevSt: {}, open: {}, dirty: false, lastNow: '',
+      skKind: 'nhacnho', skLevel: 0, skText: '', skAll: false, shake: true, notesOpen: {}, peek: {}, cur: null };
     el.addEventListener('click', onClick);
+    el.addEventListener('keydown', onKey);
+    el.addEventListener('change', onChange);
     LP.store.on('change', schedule);
     render();
   }
@@ -762,6 +992,8 @@ LP.agenda = (function () {
     if (sub) { var was = sub; sub = ''; if (was === 'ton') LP.ton.unmount(); else LP.soat.unmount(); return; }
     if (!st) return;
     st.el.removeEventListener('click', onClick);
+    st.el.removeEventListener('keydown', onKey);
+    st.el.removeEventListener('change', onChange);
     LP.store.off('change', schedule);
     st = null;
   }
