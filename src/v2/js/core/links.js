@@ -46,11 +46,15 @@ LP.links = (function () {
   function docsFor(refs) {
     var out = [], seen = {};
     S().docLinks.forEach(function (l) {
-      if (!refs.some(function (r) { return r.t === l.ref_type && r.id === l.ref_id; }) || seen[l.doc_id]) return;
+      if (!refs.some(function (r) { return r.t === l.ref_type && r.id === l.ref_id; })) return;
+      var k = l.doc_id + '|' + (l.heading_id || '');
+      if (seen[k]) return;
       var d = docById(l.doc_id); if (!d || LP.util.truthy(d.deleted)) return;
-      seen[l.doc_id] = 1; out.push({ doc: d, row: l });
+      seen[k] = 1; out.push({ doc: d, row: l, hid: l.heading_id || '' });
     });
-    return out;
+    // Đã gắn cả ghi chú thì không lặp thêm các mục của chính ghi chú đó
+    var whole = {}; out.forEach(function (x) { if (!x.hid) whole[x.doc.id] = 1; });
+    return out.filter(function (x) { return !x.hid || !whole[x.doc.id]; });
   }
   function has(docId, type, id) {
     return S().docLinks.filter(function (l) { return l.doc_id === docId && l.ref_type === type && l.ref_id === id; })[0] || null;

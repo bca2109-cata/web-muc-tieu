@@ -152,24 +152,31 @@ LP.views = LP.views || {};
   /* ---------- Trích đoạn cho Agenda: tối đa 6 dòng đầu, chỉ đọc ----------
      Tài liệu dài (nhiều DocChunks) chỉ lấy đoạn đầu (peek). Trả { title, lines: [{ t, h }], more }. */
   var peekCache = {};
-  function peekLines(doc) {
-    var tmp = document.createElement('div'), lines = [], more = false;
+  // hid (tùy chọn): chỉ lấy đúng mục đó, từ tiêu đề mục đến trước tiêu đề mục cùng cấp hoặc cao hơn
+  function peekLines(doc, hid) {
+    var tmp = document.createElement('div'), lines = [], more = false, inSec = !hid, secLv = 0, found = !hid;
     tmp.innerHTML = LP.editor.toHTML(doc.content, heads(doc));
     Array.prototype.forEach.call(tmp.children, function (n) {
+      var hm = /^H([1-3])$/.exec(n.tagName);
+      if (hid) {
+        if (hm && n.getAttribute('data-hid') === hid) { inSec = true; found = true; secLv = +hm[1]; }
+        else if (hm && inSec && +hm[1] <= secLv) inSec = false;
+        if (!inSec) return;
+      }
       var isList = /^(UL|OL)$/.test(n.tagName), parts = isList ? Array.prototype.map.call(n.querySelectorAll('li'), function (li) { return '• ' + li.textContent; }) : [n.textContent];
       parts.forEach(function (t) {
         t = t.replace(/\s+/g, ' ').trim(); if (!t) return;
-        if (lines.length < 6) lines.push({ t: t, h: /^H[1-3]$/.test(n.tagName) }); else more = true;
+        if (lines.length < 6) lines.push({ t: t, h: !!hm }); else more = true;
       });
     });
-    return { title: doc.title || 'Ghi chú', lines: lines, more: more };
+    return { title: doc.title || 'Ghi chú', lines: lines, more: more, missing: !!hid && !found };
   }
-  LP.views.docPeek = function (docId) {
-    var row = LP.links.docById(docId), key = row ? String(row.updated_at || '') : '';
-    var c = peekCache[docId];
-    if (cache[docId]) return Promise.resolve(peekLines(cache[docId]));
+  LP.views.docPeek = function (docId, hid) {
+    var row = LP.links.docById(docId), key = (row ? String(row.updated_at || '') : '') + '|' + (hid || ''), ck = docId + '|' + (hid || '');
+    var c = peekCache[ck];
+    if (cache[docId]) return Promise.resolve(peekLines(cache[docId], hid));
     if (c && c.key === key) return Promise.resolve(c.val);
-    return LP.api.docGet(docId, true).then(function (d) { var v = peekLines(d); peekCache[docId] = { key: key, val: v }; return v; });
+    return LP.api.docGet(docId, true).then(function (d) { var v = peekLines(d, hid); peekCache[ck] = { key: key, val: v }; return v; });
   };
 
   /* ---------- Màn Ghi chú ---------- */
@@ -582,42 +589,36 @@ LP.views = LP.views || {};
     var title = el.textContent.trim() || '(chưa có tên)', cur = linkMap(S.doc.id)[hid] || [];
     var s = ui.sheet('Mục: ' + title,
       '<p class="muted">Gắn mục này với một công việc để mở nhanh từ Agenda và Lịch.</p><div class="choice-list">' +
-      '<button type="button" class="btn btn-soft" data-pick="routine">Gắn với Daily…</button>' +
-      '<button type="button" class="btn btn-soft" data-pick="task">Gắn với Ad-hoc / Personal…</button>' +
-      '<button type="button" class="btn btn-soft" data-pick="step">Gắn với bước của việc…</button>' +
+      '<button type="button" class="btn btn-soft" data-pick="routine">Gắn với Daily (hoặc bước của Daily)…</button>' +
+      '<button type="button" class="btn btn-soft" data-pick="task">Gắn với Ad-hoc / Personal (hoặc việc con)…</button>' +
       (cur.length ? '<button type="button" class="btn btn-danger" data-pick="unlink">Gỡ ' + cur.length + ' liên kết của mục này</button>' : '') + '</div>');
     s.el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-pick]'); if (!b) return;
       var k = b.getAttribute('data-pick');
       ui.closeSheet();
-      if (k === 'unlink') setLink(hid, null); else if (k === 'step') pickStep(hid); else pickTarget(hid, k);
+      if (k === 'unlink') setLink(hid, null); else pickTarget(hid, k);
     });
   }
-  // Gắn mục với một bước (việc con) của Daily / Ad-hoc / Personal, lưu ở DocLinks kèm mục
-  function pickStep(hid) {
-    var my = S, docId = S.doc.id;
+  // Gắn mục với Daily / Ad-hoc / Personal. Hộp chọn hiện việc lớn kèm các bước con:
+  // chọn việc lớn thì gắn vào chính việc đó (mở nhanh từ Agenda), chọn bước con thì lưu ở DocLinks kèm mục
+  function pickTarget(hid, kind) {
+    var my = S, docId = S.doc.id, keys = kind === 'routine' ? ['daily'] : kind === 'task' ? ['adhoc', 'personal'] : ['daily', 'adhoc', 'personal'];
+    var groups = LP.links.tree().filter(function (g) { return keys.indexOf(g.key) >= 0; });
     LP.links.openPicker({
-      title: 'Gắn mục với bước', groups: LP.links.tree(),
-      isOn: function (t, id) { var l = LP.links.has(docId, t, id); return !!(l && l.heading_id === hid); },
+      title: kind === 'routine' ? 'Chọn Daily hoặc bước của Daily' : kind === 'task' ? 'Chọn Ad-hoc / Personal hoặc bước con' : 'Gắn mục với bước', groups: groups,
+      isOn: function (t, id) {
+        if (t === 'routine' || t === 'task') { var o = LP.store.find(t === 'routine' ? 'Routines' : 'Tasks', id); return !!(o && o.doc_id === docId && o.heading_id === hid); }
+        var l = LP.links.has(docId, t, id); return !!(l && l.heading_id === hid);
+      },
       onPick: function (t, id) {
+        if (t === 'routine' || t === 'task') { setLink(hid, { kind: t, id: id }); return; }
         S.dirty = true;
         save(true).then(function () {
           if (S !== my) return;
           LP.links.attach(docId, t, id, hid);
-          S.ed.setLinks(linkMap(docId)); renderLinks(); renderList(); ui.toast('Đã gắn mục với công việc.');
+          S.ed.setLinks(linkMap(docId)); renderLinks(); renderList(); ui.toast('Đã gắn mục với bước.');
         });
       }
-    });
-  }
-  function pickTarget(hid, kind) {
-    var st = LP.store.get(), items = kind === 'routine'
-      ? st.routines.filter(function (r) { return LP.util.truthy(r.active); }).map(function (r) { return { id: r.id, t: r.name, m: r.group === 'ca_nhan' ? 'Cá nhân' : 'Công việc' }; })
-      : st.tasks.filter(function (t) { return t.status === 'todo'; }).map(function (t) { return { id: t.id, t: t.title, m: (t.kind === 'canhan' ? 'Personal' : 'Ad-hoc') + (t.due_date ? ' · hạn ' + LP.date.fmt(t.due_date) : '') }; });
-    var s = ui.sheet(kind === 'routine' ? 'Chọn Daily' : 'Chọn Ad-hoc / Personal',
-      items.length ? '<div class="choice-list">' + items.map(function (x) { return '<button type="button" class="btn btn-soft gc-pick" data-id="' + esc(x.id) + '"><span>' + esc(x.t) + '</span><small class="muted">' + esc(x.m) + '</small></button>'; }).join('') + '</div>' : '<p class="muted">Chưa có mục nào để gắn.</p>');
-    s.el.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-id]'); if (!b) return;
-      ui.closeSheet(); setLink(hid, { kind: kind, id: b.getAttribute('data-id') });
     });
   }
   function setLink(hid, target) {

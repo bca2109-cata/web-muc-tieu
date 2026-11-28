@@ -322,6 +322,49 @@ module.exports = async function (h) {
     A.ok(r.info);
   });
 
+  await h.test('Gắn mục ghi chú: hộp "Ad-hoc / Personal" và "Daily" hiện cả bước con, chọn bước thì lưu DocLinks kèm mục', async () => {
+    const page = await h.open({ query: 'mock=1&today=2026-11-25&now=21:31', hash: '#/ghi-chu?doc=d-chiaso' });
+    await page.waitForSelector('.gc-edit h1, .gc-edit h2, .gc-edit h3');
+    await page.locator('.gc-edit h1, .gc-edit h2, .gc-edit h3').first().click();
+    await page.waitForTimeout(300);
+    await page.locator('.gc-hbtn').click({ force: true });
+    await page.click('[data-pick="task"]');
+    await page.waitForSelector('.lk-modal .lk-step');
+    A.ok(await page.locator('.lk-modal .lk-parent').count() > 0);
+    A.ok(await page.locator('.lk-modal .lk-step').count() > 0);
+    A.strictEqual(await page.locator('.lk-modal [data-group="daily"]').count(), 0);
+    const step = page.locator('.lk-modal .lk-step[data-t="task_step"]').first();
+    const sid = await step.getAttribute('data-id');
+    await step.click();
+    await page.waitForTimeout(800);
+    const row = await page.evaluate(id => { const l = LP.links.has(LP.store.get().docs.filter(d => d.id === 'd-chiaso')[0].id, 'task_step', id); return l && l.heading_id; }, sid);
+    A.ok(row, 'chưa lưu liên kết bước kèm mục');
+  });
+
+  await h.test('Gắn từng mục ghi chú vào từng bước: mỗi bước chỉ hiện đúng mục của nó', async () => {
+    const page = await h.open(OPEN);
+    await page.evaluate(() => {
+      const st = LP.store.get();
+      st.docLinks.filter(l => l.doc_id === 'd-chiaso').forEach(l => LP.links.detach(l));
+      LP.links.attach('d-chiaso', 'routine_item', 'ri-r-chiaso-1', 'h-chuanbi');
+      LP.links.attach('d-chiaso', 'routine_item', 'ri-r-chiaso-2', 'h-chia');
+    });
+    await page.waitForTimeout(150);
+    const text = async name => {
+      const row = page.locator('.ag-run .ag-item', { hasText: name });
+      await row.locator('.ag-note-toggle').click();
+      await page.waitForSelector('.ag-notes .ag-note-l, .ag-notes .ag-note-h');
+      await page.waitForTimeout(250);
+      const t = await row.locator('.ag-notes').textContent();
+      await row.locator('.ag-note-toggle').click();
+      return t;
+    };
+    const rows = await page.evaluate(() => ['ri-r-chiaso-1', 'ri-r-chiaso-2'].map(id => LP.store.find('RoutineItems', id).title));
+    const t1 = await text(rows[0]), t2 = await text(rows[1]);
+    A.ok(/Chuẩn bị/.test(t1) && !/Cách chia số/.test(t1), 'bước 1 phải chỉ có mục Chuẩn bị: ' + t1);
+    A.ok(/Cách chia số/.test(t2) && !/Chuẩn bị/.test(t2), 'bước 2 phải chỉ có mục Cách chia số: ' + t2);
+  });
+
   await h.test('Ghi chú: hộp chọn ẩn Ad-hoc/Personal đã xong hoặc hủy', async () => {
     const page = await h.open({ hash: '#/ghi-chu?doc=d-y-tuong' });
     await page.waitForSelector('.gc-edit');
