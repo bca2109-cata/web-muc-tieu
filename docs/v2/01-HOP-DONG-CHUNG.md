@@ -81,7 +81,7 @@ Dòng 1 là header. Ngày dạng `yyyy-mm-dd`, giờ dạng `HH:MM`. Mỗi dòng
 | `DaysOff` | date, note |
 | `Settings` | key, value |
 | `Docs`, `DocChunks` | space, title, sort_order, headings (JSON), deleted · doc_id, part, content |
-| `Stickies` (giấy nhớ) | text, kind (`dungquen`/`nhacnho`/`ytuong`/`canhoi`/`canhan`), level (0 thường, 1 quan trọng, 2 rất nghiêm trọng), ref_type (`''`/`routine_item`/`task_step`/`routine`/`task`), ref_id, removed_at, pinned (`TRUE` = ghim, luôn nằm đầu bảng đến khi tự gỡ). Gỡ giấy nhớ = ghi `removed_at`, không xóa dòng. Tối đa 2 tờ `level = 2` |
+| `Stickies` (giấy nhớ) | text, kind (`dungquen`/`nhacnho`/`ytuong`/`canhoi`/`canhan`), level (0 thường, 1 quan trọng, 2 rất nghiêm trọng), ref_type (`''`/`routine_item`/`task_step`/`routine`/`task`), ref_id, removed_at, date (ngày tờ thuộc về, `YYYY-MM-DD`; tờ cũ chưa có thì lấy ngày tạo), pinned (`TRUE` = ghim, luôn nằm đầu bảng đến khi tự gỡ, hiện ở mọi ngày từ `date` trở đi; tờ không ghim chỉ hiện đúng ngày của nó, quá ngày chưa gỡ thì dồn về hôm nay). Gỡ giấy nhớ = ghi `removed_at`, không xóa dòng. Tối đa 2 tờ `level = 2` |
 | `DocLinks` (ghi chú gắn vào bước) | doc_id, ref_type (`routine_item`/`task_step`/`routine`/`task`), ref_id, heading_id (tùy chọn: mục trong ghi chú trỏ tới bước). Một ghi chú gắn nhiều bước, một bước có nhiều ghi chú. Daily gắn vào `RoutineItems` (mẫu) nên ngày nào cũng hiện; Ad-hoc/Personal gắn vào `TaskSteps`; việc không có bước thì gắn vào chính `Routines`/`Tasks`. Gỡ liên kết = xóa mềm (`deleted`) |
 
 **Quy tắc dữ liệu:**

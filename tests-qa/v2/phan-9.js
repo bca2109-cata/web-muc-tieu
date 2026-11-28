@@ -27,11 +27,31 @@ module.exports = async function (h) {
     h.noErrors(page);
   });
 
-  await h.test('Giấy nhớ: chỉ hiện khi xem hôm nay, ngày khác ẩn', async () => {
-    const page = await h.open({ hash: '#/agenda?date=2026-11-24' });
-    A.strictEqual(await page.locator('.ag-sk').count(), 0);
-    const today = await h.open(OPEN);
-    A.strictEqual(await today.locator('.ag-sk').count(), 1);
+  await h.test('Giấy nhớ theo ngày: ngày qua chỉ xem, ngày sau dán riêng được, tờ ghim đi theo các ngày sau đến khi gỡ', async () => {
+    const past = await h.open({ query: 'mock=1&today=2026-11-25&now=21:31', hash: '#/agenda?date=2026-11-24' });
+    await past.waitForSelector('.ag-sk');
+    A.strictEqual(await past.locator('.ag-sk-add').count(), 0);
+    A.strictEqual(await past.locator('.ag-sk-x, .ag-sk-pinb').count(), 0);
+    const page = await h.open(OPEN);
+    A.strictEqual(await page.locator('.ag-sk').count(), 1);
+    // dán cho ngày mai từ hôm nay
+    await page.fill('.ag-sk-date', '2026-11-26');
+    await page.fill('[data-sk-input]', 'Việc riêng của ngày mai');
+    await page.press('[data-sk-input]', 'Enter');
+    await page.waitForTimeout(100);
+    A.ok(/26\/11/.test(await toast(page)));
+    A.strictEqual(await page.locator('.ag-sk-note:has-text("Việc riêng của ngày mai")').count(), 0);
+    // ghim một tờ hôm nay
+    await page.locator('.ag-sk-note[data-level="0"]').first().locator('.ag-sk-pinb').click();
+    await page.waitForTimeout(80);
+    const pinned = await page.locator('.ag-sk-note.is-pinned').count();
+    A.strictEqual(pinned, 1);
+    // sang ngày mai: tờ ghim còn, tờ thường của hôm nay không, tờ dán riêng cho ngày mai hiện
+    await page.evaluate(() => { location.hash = '#/agenda?date=2026-11-26'; });
+    await page.waitForTimeout(300);
+    A.strictEqual(await page.locator('.ag-sk-note.is-pinned').count(), 1);
+    A.strictEqual(await page.locator('.ag-sk-note:has-text("Việc riêng của ngày mai")').count(), 1);
+    A.strictEqual(await page.locator('.ag-sk-note').count(), 2);
   });
 
   await h.test('Dán giấy: gõ chữ rồi Enter thì thêm một tờ, ô nhập trống lại', async () => {

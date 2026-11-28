@@ -22,7 +22,7 @@ var SHEETS = {
   Settings: ['key', 'value'],
   Docs: ['space', 'title', 'sort_order', 'headings'],
   DocChunks: ['doc_id', 'part', 'content'],
-  Stickies: ['text', 'kind', 'level', 'ref_type', 'ref_id', 'removed_at', 'pinned'],
+  Stickies: ['text', 'kind', 'level', 'ref_type', 'ref_id', 'removed_at', 'pinned', 'date'],
   DocLinks: ['doc_id', 'ref_type', 'ref_id', 'heading_id']
 };
 // Khóa trong dữ liệu trả về cho web (DocChunks không trả về ở action load)
@@ -61,7 +61,7 @@ function doiMaBiMat() {
 // Tạo sheet thiếu, thêm cột thiếu vào cuối dòng tiêu đề, không đụng cột cũ. Web gọi trước mỗi lần ghi.
 // Kiểm tra cột cho mọi bảng mất hàng chục lần gọi Sheet. Mỗi lần lưu đều chạy thì chậm cả chục giây,
 // nên chỉ chạy một lần mỗi 6 giờ (nhớ bằng CacheService). Đổi COLS_KEY khi thêm cột mới vào SHEETS để buộc chạy lại.
-var COLS_KEY = 'lpv2_cols_ok_4';
+var COLS_KEY = 'lpv2_cols_ok_5';
 function ensureColumnsOnce_() {
   var cache = CacheService.getScriptCache();
   if (cache.get(COLS_KEY)) return;

@@ -398,3 +398,6 @@
   .ag-sk-paper{padding:14px 10px 8px}
 }
 .ag-sk-text[data-act]{cursor:pointer}
+.ag-sk-datew{flex:none;display:inline-flex}
+.ag-sk-date{width:auto;min-height:44px;padding:6px 8px;font-size:13px;font-weight:700}
+@media (max-width:430px){.ag-sk-datew{flex:1 1 100%}.ag-sk-date{width:100%}}
