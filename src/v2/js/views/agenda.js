@@ -278,11 +278,12 @@ LP.agenda = (function () {
     } else t = esc(title);
     return cute + t + skBadges(refs);
   }
-  function needPeek(docId) {
-    if (st.peek[docId]) return;
-    st.peek[docId] = 'loading';
+  function needPeek(docId, hid) {
+    var pk = docId + '|' + (hid || '');
+    if (st.peek[pk]) return;
+    st.peek[pk] = 'loading';
     var mine = st;
-    (LP.views && LP.views.docPeek ? LP.views.docPeek(docId) : Promise.reject()).then(function (v) { if (st === mine) { st.peek[docId] = v; schedule(); } }, function () { if (st === mine) { st.peek[docId] = 'err'; schedule(); } });
+    (LP.views && LP.views.docPeek ? LP.views.docPeek(docId, hid) : Promise.reject()).then(function (v) { if (st === mine) { st.peek[pk] = v; schedule(); } }, function () { if (st === mine) { st.peek[pk] = 'err'; schedule(); } });
   }
   // Khung ghi chú: giấy kẻ dòng, tối đa 6 dòng đầu, chỉ đọc. Nhiều ghi chú thì xếp chồng.
   function notesFrame(refs) {
@@ -291,12 +292,12 @@ LP.agenda = (function () {
     var notes = LP.links.docsFor(refs);
     if (!notes.length) return '';
     return '<div class="ag-notes" role="region" aria-label="Ghi chú gắn vào bước" data-nk="' + esc(key) + '">' + notes.map(function (n) {
-      var p = st.peek[n.doc.id]; needPeek(n.doc.id);
+      var pk = n.doc.id + '|' + n.hid, p = st.peek[pk]; needPeek(n.doc.id, n.hid);
       var body = p && p !== 'loading' && p !== 'err'
-        ? p.lines.map(function (l) { return '<p class="ag-note-l' + (l.h ? ' is-h' : '') + '">' + esc(l.t) + '</p>'; }).join('') || '<p class="ag-note-l muted">Ghi chú còn trống.</p>'
+        ? (p.missing ? '<p class="ag-note-l muted">Mục này nằm ở phần sau của ghi chú, mở đầy đủ để xem.</p>' : p.lines.map(function (l) { return '<p class="ag-note-l' + (l.h ? ' is-h' : '') + '">' + esc(l.t) + '</p>'; }).join('') || '<p class="ag-note-l muted">Ghi chú còn trống.</p>')
         : '<p class="ag-note-l muted">' + (p === 'err' ? 'Chưa mở được ghi chú.' : 'Đang mở ghi chú…') + '</p>';
       return '<article class="ag-note"><h4 class="ag-note-h">' + esc(n.doc.title || 'Chưa đặt tên') + '</h4>' + body +
-        '<a class="ag-note-more" href="#/ghi-chu?doc=' + encodeURIComponent(n.doc.id) + '" data-doc="' + esc(n.doc.id) + '">Mở đầy đủ ở Ghi chú →</a></article>';
+        '<a class="ag-note-more" href="#/ghi-chu?doc=' + encodeURIComponent(n.doc.id) + (n.hid ? '&h=' + encodeURIComponent(n.hid) : '') + '" data-doc="' + esc(n.doc.id) + '">Mở đầy đủ ở Ghi chú →</a></article>';
     }).join('') + '</div>';
   }
 
