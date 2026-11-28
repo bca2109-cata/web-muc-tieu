@@ -318,7 +318,7 @@
 .ag-sk-paper::before{content:"";position:absolute;left:0;right:0;top:-6px;height:6px;background:var(--paper);
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 6' preserveAspectRatio='none'%3E%3Cpath d='M0 6 L3 0.6 L6 6 L9 0.6 L12 6Z'/%3E%3C/svg%3E") 0 0/12px 6px repeat-x;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 6' preserveAspectRatio='none'%3E%3Cpath d='M0 6 L3 0.6 L6 6 L9 0.6 L12 6Z'/%3E%3C/svg%3E") 0 0/12px 6px repeat-x}
-.ag-sk-body{display:flex;align-items:flex-start;gap:8px;min-width:0;padding-right:16px}
+.ag-sk-body{display:flex;align-items:flex-start;gap:8px;min-width:0;padding-right:16px;padding-top:20px}
 .ag-sk-ic{flex:none;display:inline-flex;margin-top:1px}
 .ag-sk-text{margin:0;min-width:0;font-size:14px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;color:var(--sk-ink)}
 .ag-sk-x{position:absolute;top:2px;right:2px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:99px;background:transparent;color:var(--sk-ink);opacity:.7}
@@ -333,9 +333,28 @@
 .ag-sk-more:hover,.ag-sk-more:focus-visible{opacity:1;background:rgba(255,255,255,.6)}
 .ag-sk-x:focus-visible,.ag-sk-more:focus-visible,.ag-sk-goto:focus-visible,.ag-sk-unpaste:focus-visible{outline:2px solid var(--sk-ink);outline-offset:1px}
 /* Quan trọng: viền trong đậm + chữ nhỏ có cờ */
-.ag-sk-note.is-l1 .ag-sk-paper{box-shadow:inset 0 0 0 3px rgba(122,28,67,.55)}
-.ag-sk-lv{display:inline-flex;align-items:center;gap:3px;align-self:flex-start;font-size:11px;font-weight:800;color:#7a1c43}
+/* Mức độ tăng dần: Thường (xám, 1 vạch) → Quan trọng (cam, viền đậm, cờ, 2 vạch) → Rất nghiêm trọng (đỏ, 3 vạch, dấu đóng) */
+.ag-sk-lv{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;padding:1px 7px 1px 5px;border-radius:99px;font-size:11px;font-weight:800;line-height:1.5}
 .ag-sk-lv .icon{width:13px;height:13px}
+.ag-sk-lv.lv0{color:#5f5560;background:rgba(255,255,255,.55);border:1px solid rgba(59,34,53,.28)}
+.ag-sk-lv.lv1{color:#8a3d00;background:#ffe2b8;border:1.5px solid #e8891d}
+.ag-sk-bars{width:14px;height:12px;flex:none}
+.ag-sk-bars rect{fill:rgba(59,34,53,.22)}
+.ag-sk-bars rect.on{fill:currentColor}
+.ag-sk-note.is-l1 .ag-sk-paper{box-shadow:inset 0 0 0 3px #e8891d;background-image:linear-gradient(rgba(255,170,60,.16),rgba(255,170,60,.16))}
+.ag-sk-note.is-l1 .ag-sk-text{font-size:15px;font-weight:800}
+.ag-sk-note.is-l1 .ag-sk-tape{--tapec:#ffa940}
+.ag-sk-stamp{display:inline-flex;align-items:center;gap:5px}
+.ag-sk-stamp .ag-sk-bars rect{fill:rgba(168,33,33,.25)}
+.ag-sk-stamp .ag-sk-bars rect.on{fill:#a82121}
+/* Ghim: nút hình đinh ghim góc trên trái, tờ ghim có viền chấm và nằm đầu bảng */
+.ag-sk-pinb{position:absolute;top:2px;left:2px;z-index:3;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:99px;background:transparent;color:var(--sk-ink);opacity:.55}
+.ag-sk-pinb .icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(35deg)}
+.ag-sk-pinb:hover,.ag-sk-pinb:focus-visible{opacity:1;background:rgba(255,255,255,.6)}
+.ag-sk-pinb:focus-visible{outline:2px solid var(--sk-ink);outline-offset:1px}
+.ag-sk-note.is-pinned .ag-sk-pinb{opacity:1;color:#c2185b}
+.ag-sk-note.is-pinned .ag-sk-pinb .icon{fill:#ff6f91;transform:rotate(0)}
+
 /* Rất nghiêm trọng: 2 cột, nền đỏ nhạt, viền đỏ, chữ 17px, dấu đóng xoay */
 .ag-sk-note.is-l2 .ag-sk-paper{--paper:#ffd6d6;border:2px solid var(--sk-red);border-top:0;padding:14px 14px 8px;box-shadow:none}
 .ag-sk-note.is-l2 .ag-sk-text{font-size:17px;font-weight:800;color:var(--sk-red-ink)}
@@ -378,3 +397,7 @@
   .ag-sk-note:not(.is-l2) .ag-sk-text{font-size:13px}
   .ag-sk-paper{padding:14px 10px 8px}
 }
+.ag-sk-text[data-act]{cursor:pointer}
+.ag-sk-datew{flex:none;display:inline-flex}
+.ag-sk-date{width:auto;min-height:44px;padding:6px 8px;font-size:13px;font-weight:700}
+@media (max-width:430px){.ag-sk-datew{flex:1 1 100%}.ag-sk-date{width:100%}}

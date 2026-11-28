@@ -227,15 +227,31 @@ LP.agenda = (function () {
   var SK_MAX_SHOW = 8, SK_MAX_L2 = 2, SK_L2_FULL = 'Đã có 2 tờ rất nghiêm trọng. Hạ bớt một tờ trước nhé.';
 
   // Giấy nhớ còn dán: rất nghiêm trọng trước, rồi quan trọng, rồi thường; cùng mức thì tờ mới trước (cùng giờ thì tờ ghi sau trước)
-  function stickyList() {
+  // Ngày của tờ: cột date, cũ chưa có thì lấy ngày tạo
+  function skDay(s) { return String(s.date || s.created_at || '').slice(0, 10); }
+  // Tờ hiện ở ngày day: đúng ngày của tờ; tờ GHIM hiện mọi ngày từ ngày đó trở đi đến khi gỡ; tờ thường quá ngày chưa gỡ dồn về hôm nay
+  function skShownOn(s, day) {
+    var d = skDay(s);
+    if (!d || d === day) return true;
+    if (d < day) return isPinned(s) || day === D.today();
+    return false;
+  }
+  function stickyList(day) {
+    day = day || st.date;
     var all = S().stickies;
-    return all.map(function (s, i) { return { s: s, i: i }; }).filter(function (x) { return !x.s.removed_at; }).sort(function (a, b) {
-      var d = num(b.s.level) - num(a.s.level); if (d) return d;
+    return all.map(function (s, i) { return { s: s, i: i }; }).filter(function (x) { return !x.s.removed_at && skShownOn(x.s, day); }).sort(function (a, b) {
+      var d = (isPinned(b.s) ? 1 : 0) - (isPinned(a.s) ? 1 : 0); if (d) return d;
+      d = num(b.s.level) - num(a.s.level); if (d) return d;
       var ca = String(a.s.created_at || ''), cb = String(b.s.created_at || '');
       return ca === cb ? b.i - a.i : ca < cb ? 1 : -1;
     }).map(function (x) { return x.s; });
   }
-  function l2Count(exceptId) { return stickyList().filter(function (s) { return num(s.level) === 2 && s.id !== exceptId; }).length; }
+  function isPinned(s) { return LP.util.truthy(s.pinned); }
+  function pinnedCount() { return stickyList().filter(isPinned).length; }
+  // Ba vạch tăng dần: 1 vạch Thường, 2 vạch Quan trọng, 3 vạch Rất nghiêm trọng
+  function lvBars(n) { return '<svg class="ag-sk-bars" viewBox="0 0 14 12" aria-hidden="true">' + [0, 1, 2].map(function (i) { return '<rect x="' + (i * 5) + '" y="' + (8 - i * 3.5) + '" width="3.4" height="' + (4 + i * 3.5) + '" rx="1" class="' + (i < n ? 'on' : '') + '"/>'; }).join('') + '</svg>'; }
+  var PIN_SVG = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/></svg>';
+  function l2Count(exceptId, day) { return stickyList(day).filter(function (s) { return num(s.level) === 2 && s.id !== exceptId; }).length; }
   function skShort(t) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > 24 ? t.slice(0, 23).trimEnd() + '…' : t; }
   function skTarget(s) { return s.ref_type ? LP.links.resolve(s.ref_type, s.ref_id) : null; }
   function refKey(r) { return r.t + ':' + r.id; }
@@ -291,29 +307,32 @@ LP.agenda = (function () {
       '<span class="ag-sk-kinds" role="group" aria-label="Loại giấy nhớ">' + SK_KIND_ORDER.map(function (k) {
         return '<button type="button" class="ag-sk-kb ag-sk-k-' + k + (st.skKind === k ? ' is-on' : '') + '" data-act="sk-kind" data-kind="' + k + '" aria-pressed="' + (st.skKind === k) + '" aria-label="' + SK_KINDS[k] + '" title="' + SK_KINDS[k] + '" data-fk="skk|' + k + '">' + skIcon(k, 26) + '</button>';
       }).join('') + '</span>' +
+      '<label class="ag-sk-datew" title="Ngày dán giấy nhớ"><span class="sr-only">Ngày dán</span><input type="date" class="input ag-sk-date" data-sk-date data-fk="sk-date" min="' + esc(D.today()) + '" value="' + esc(st.skDate || st.date) + '" aria-label="Dán cho ngày"></label>' +
       '<input type="text" class="input ag-sk-input" data-sk-input data-fk="sk-input" maxlength="140" enterkeyhint="done" autocomplete="off" placeholder="!!!! Không được quên…" aria-label="Nội dung giấy nhớ" value="' + esc(st.skText) + '"></div>';
   }
-  function skNote(s, i, shake) {
+  function skNote(s, i, shake, ro) {
     var lv = num(s.level), tgt = skTarget(s), k = SK_KINDS[s.kind] ? s.kind : 'nhacnho';
     var rot = lv === 2 ? '-1deg' : SK_TILT[i % SK_TILT.length] + 'deg';
     var foot = tgt ? '<div class="ag-sk-pasted"><button type="button" class="ag-sk-goto" data-act="sk-goto" data-sk="' + esc(s.id) + '">Dán vào: <b>' + esc(tgt.short) + '</b></button>' +
-      '<button type="button" class="ag-sk-unpaste" data-act="sk-unpaste" data-sk="' + esc(s.id) + '" aria-label="Bỏ dán: ' + esc(skShort(s.text)) + '">Bỏ dán</button></div>' : '';
-    return '<li class="ag-sk-note ag-sk-k-' + k + (lv === 2 ? ' is-l2' + (shake ? ' is-shake' : '') : lv === 1 ? ' is-l1' : '') + '" style="--rot:' + rot + '" data-sk="' + esc(s.id) + '" data-level="' + lv + '">' +
+      (ro ? '' : '<button type="button" class="ag-sk-unpaste" data-act="sk-unpaste" data-sk="' + esc(s.id) + '" aria-label="Bỏ dán: ' + esc(skShort(s.text)) + '">Bỏ dán</button>') + '</div>' : '';
+    var pin = isPinned(s);
+    return '<li class="ag-sk-note ag-sk-k-' + k + (pin ? ' is-pinned' : '') + (lv === 2 ? ' is-l2' + (shake ? ' is-shake' : '') : lv === 1 ? ' is-l1' : '') + '" style="--rot:' + rot + '" data-sk="' + esc(s.id) + '" data-level="' + lv + '">' +
       '<span class="ag-sk-tape" aria-hidden="true"></span><div class="ag-sk-paper">' +
-      '<button type="button" class="ag-sk-x" data-act="sk-remove" data-sk="' + esc(s.id) + '" aria-label="Gỡ giấy nhớ: ' + esc(skShort(s.text)) + '" title="Gỡ giấy nhớ"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>' +
-      '<div class="ag-sk-body"><span class="ag-sk-ic" title="' + SK_KINDS[k] + '">' + skIcon(k, lv === 2 ? 38 : 32) + '</span><p class="ag-sk-text">' + esc(s.text) + '</p></div>' +
-      (lv === 2 ? '<span class="ag-sk-stamp">RẤT NGHIÊM TRỌNG</span>' : lv === 1 ? '<span class="ag-sk-lv">' + icon('flag', 'ic18') + 'Quan trọng</span>' : '') +
-      '<div class="ag-sk-foot">' + foot + '<button type="button" class="ag-sk-more" data-act="sk-more" data-sk="' + esc(s.id) + '" aria-label="Tùy chọn giấy nhớ: ' + esc(skShort(s.text)) + '">' + MORE + '</button></div>' +
+      (ro ? '' : '<button type="button" class="ag-sk-pinb" data-act="sk-pin" data-sk="' + esc(s.id) + '" aria-pressed="' + pin + '" aria-label="' + (pin ? 'Bỏ ghim' : 'Ghim') + ' giấy nhớ: ' + esc(skShort(s.text)) + '" title="' + (pin ? 'Đang ghim, bấm để bỏ ghim' : 'Ghim lên bảng đến khi tự gỡ') + '">' + PIN_SVG + '</button>') +
+      (ro ? '' : '<button type="button" class="ag-sk-x" data-act="sk-remove" data-sk="' + esc(s.id) + '" aria-label="Gỡ giấy nhớ: ' + esc(skShort(s.text)) + '" title="Gỡ giấy nhớ"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>') +
+      '<div class="ag-sk-body"><span class="ag-sk-ic" title="' + SK_KINDS[k] + '">' + skIcon(k, lv === 2 ? 38 : 32) + '</span><p class="ag-sk-text"' + (ro ? '' : ' data-act="sk-more" data-sk="' + esc(s.id) + '" title="Bấm để sửa"') + '>' + esc(s.text) + '</p></div>' +
+      (lv === 2 ? '<span class="ag-sk-stamp">' + lvBars(3) + 'RẤT NGHIÊM TRỌNG</span>' : lv === 1 ? '<span class="ag-sk-lv lv1">' + lvBars(2) + icon('flag', 'ic18') + 'Quan trọng</span>' : '<span class="ag-sk-lv lv0">' + lvBars(1) + 'Thường</span>') +
+      '<div class="ag-sk-foot">' + foot + (ro ? '' : '<button type="button" class="ag-sk-more" data-act="sk-more" data-sk="' + esc(s.id) + '" aria-label="Tùy chọn giấy nhớ: ' + esc(skShort(s.text)) + '">' + MORE + '</button>') + '</div>' +
       '</div></li>';
   }
   function stickiesHtml() {
-    if (st.date !== D.today()) return '';
-    var all = stickyList(), n = all.length, shown = st.skAll ? all : all.slice(0, SK_MAX_SHOW), shake = st.shake;
-    var h = '<section class="card ag-sk" aria-label="Giấy nhớ"><div class="ag-sk-head"><h2 class="ag-sk-h">' + skPin(26) + '<span>Giấy nhớ · <span class="num">' + n + '</span> tờ</span></h2>' + skAddHtml() + '</div>';
-    if (!n) h += '<p class="ag-sk-empty">Chưa có giấy nhớ nào. Nghĩ ra gì thì ghi vào ô bên phải.</p>';
+    var ro = readOnly();
+    var all = stickyList(), n = all.length, shown = st.skAll ? all : all.slice(0, Math.max(SK_MAX_SHOW, pinnedCount())), shake = st.shake;
+    var h = '<section class="card ag-sk" aria-label="Giấy nhớ"><div class="ag-sk-head"><h2 class="ag-sk-h">' + skPin(26) + '<span>Giấy nhớ · <span class="num">' + n + '</span> tờ</span></h2>' + (ro ? '' : skAddHtml()) + '</div>';
+    if (!n) h += '<p class="ag-sk-empty">' + (ro ? 'Không có giấy nhớ nào ở ngày này.' : 'Chưa có giấy nhớ nào. Nghĩ ra gì thì ghi vào ô bên phải.') + '</p>';
     else {
-      h += '<ul class="ag-sk-grid">' + shown.map(function (s, i) { return skNote(s, i, shake); }).join('') + '</ul>';
-      if (n > SK_MAX_SHOW) h += '<div class="ag-sk-rest"><button type="button" class="chip" data-act="sk-all" data-fk="sk-all" aria-expanded="' + !!st.skAll + '">' + (st.skAll ? 'Thu gọn' : '+' + (n - SK_MAX_SHOW) + ' tờ nữa') + '</button></div>';
+      h += '<ul class="ag-sk-grid">' + shown.map(function (s, i) { return skNote(s, i, shake, ro); }).join('') + '</ul>';
+      if (n > shown.length || st.skAll) h += '<div class="ag-sk-rest"><button type="button" class="chip" data-act="sk-all" data-fk="sk-all" aria-expanded="' + !!st.skAll + '">' + (st.skAll ? 'Thu gọn' : '+' + (n - shown.length) + ' tờ nữa') + '</button></div>';
     }
     return h + '</section>';
   }
@@ -321,15 +340,23 @@ LP.agenda = (function () {
   function skAdd() {
     var inp = st.el.querySelector('[data-sk-input]'), text = inp ? inp.value.replace(/\s+/g, ' ').trim() : '';
     if (!text) { LP.ui.toast('Viết nội dung giấy nhớ trước đã'); if (inp) inp.focus(); return; }
-    if (st.skLevel === 2 && l2Count() >= SK_MAX_L2) { LP.ui.toast(SK_L2_FULL); return; }
+    var dEl = st.el.querySelector('[data-sk-date]'), day = (dEl && dEl.value) || st.date;
+    if (day < D.today()) { LP.ui.toast('Không dán giấy nhớ vào ngày đã qua.'); return; }
+    if (st.skLevel === 2 && l2Count(null, day) >= SK_MAX_L2) { LP.ui.toast(SK_L2_FULL); return; }
     var level = st.skLevel;
-    st.skText = ''; st.skLevel = 0; inp.value = '';   // ô trống lại, mức về Thường cho tờ sau
-    LP.store.upsert('Stickies', { text: text, kind: st.skKind, level: level, ref_type: '', ref_id: '', created_at: D.stamp(), removed_at: '' });
+    st.skText = ''; st.skLevel = 0; st.skDate = ''; inp.value = '';   // ô trống lại, mức về Thường cho tờ sau
+    LP.store.upsert('Stickies', { text: text, kind: st.skKind, level: level, ref_type: '', ref_id: '', created_at: D.stamp(), removed_at: '', pinned: '', date: day });
+    if (day !== st.date) LP.ui.toast('Đã dán giấy nhớ cho ngày ' + D.fmt(day) + '.');
   }
   function skSetLevel(s, lv) {
     if (num(s.level) === lv) return;
-    if (lv === 2 && l2Count(s.id) >= SK_MAX_L2) { LP.ui.toast(SK_L2_FULL); return; }
+    if (lv === 2 && l2Count(s.id, st.date) >= SK_MAX_L2) { LP.ui.toast(SK_L2_FULL); return; }
     LP.store.upsert('Stickies', Object.assign({}, s, { level: lv }));
+  }
+  function skTogglePin(s) {
+    var on = !isPinned(s);
+    LP.store.upsert('Stickies', Object.assign({}, s, { pinned: on ? 'TRUE' : '' }));
+    LP.ui.toast(on ? 'Đã ghim. Tờ này nằm đầu bảng đến khi bạn tự gỡ.' : 'Đã bỏ ghim.');
   }
   function skRemove(s) {
     function go() {
@@ -337,8 +364,8 @@ LP.agenda = (function () {
       LP.store.upsert('Stickies', Object.assign({}, s, { removed_at: D.stamp() }));
       LP.ui.toast('Đã gỡ giấy nhớ.', { actionLabel: 'Hoàn tác', actionIcon: 'back', action: function () { LP.store.upsert('Stickies', prev); } });
     }
-    if (num(s.level) === 2) {
-      LP.ui.confirm('Gỡ giấy nhớ rất nghiêm trọng?', 'Tờ "' + skShort(s.text) + '" đang đánh dấu rất nghiêm trọng. Gỡ khỏi bảng thật không?', { ok: 'Gỡ giấy nhớ', danger: true }).then(function (yes) { if (yes) go(); });
+    if (num(s.level) === 2 || isPinned(s)) {
+      LP.ui.confirm(isPinned(s) ? 'Gỡ giấy nhớ đang ghim?' : 'Gỡ giấy nhớ rất nghiêm trọng?', 'Tờ "' + skShort(s.text) + '" ' + (isPinned(s) ? 'đang được ghim trên bảng.' : 'đang đánh dấu rất nghiêm trọng.') + ' Gỡ khỏi bảng thật không?', { ok: 'Gỡ giấy nhớ', danger: true }).then(function (yes) { if (yes) go(); });
     } else go();
   }
   // Danh sách bước hôm nay để dán: Daily (bước của lượt hôm nay) và Ad-hoc / Personal (bước có ngày làm hôm nay), nhóm theo việc lớn
@@ -364,7 +391,13 @@ LP.agenda = (function () {
   }
   function skMenu(s) {
     var lv = num(s.level);
-    var m = LP.ui.sheet('Giấy nhớ', '<p class="ag-sk-sheet-t">' + esc(s.text) + '</p>' +
+    var k0 = SK_KINDS[s.kind] ? s.kind : 'nhacnho';
+    var m = LP.ui.sheet('Giấy nhớ',
+      '<label class="field"><span class="muted">Nội dung</span><textarea class="input ag-sk-edit" rows="3" maxlength="300" aria-label="Nội dung giấy nhớ">' + esc(s.text) + '</textarea></label>' +
+      '<div class="seg ag-sk-seg" role="radiogroup" aria-label="Loại giấy nhớ">' + Object.keys(SK_KINDS).map(function (k) {
+        return '<label><input type="radio" name="sk-kd" value="' + k + '"' + (k === k0 ? ' checked' : '') + '><span class="imp-opt"><small>' + SK_KINDS[k] + '</small></span></label>';
+      }).join('') + '</div>' +
+      '<div class="choice-list"><button type="button" class="btn btn-primary" data-m="save">Lưu nội dung và loại</button></div>' +
       '<div class="seg ag-sk-seg" role="radiogroup" aria-label="Mức độ">' + SK_LEVELS.map(function (n, i) {
         return '<label><input type="radio" name="sk-lv" value="' + i + '"' + (i === lv ? ' checked' : '') + '><span class="imp-opt"><small>' + n + '</small></span></label>';
       }).join('') + '</div>' +
@@ -376,7 +409,17 @@ LP.agenda = (function () {
     });
     m.el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-m]'); if (!b) return;
-      var cur = LP.store.find('Stickies', s.id) || s; m.close();
+      var cur = LP.store.find('Stickies', s.id) || s;
+      if (b.getAttribute('data-m') === 'save') {
+        var ta = m.el.querySelector('.ag-sk-edit'), text = ta.value.replace(/\s+/g, ' ').trim();
+        if (!text) { LP.ui.toast('Viết nội dung giấy nhớ trước đã'); ta.focus(); return; }
+        var kr = m.el.querySelector('input[name="sk-kd"]:checked');
+        m.close();
+        LP.store.upsert('Stickies', Object.assign({}, cur, { text: text, kind: kr ? kr.value : cur.kind }));
+        LP.ui.toast('Đã lưu giấy nhớ.');
+        return;
+      }
+      m.close();
       if (b.getAttribute('data-m') === 'paste') skPaste(cur); else skRemove(cur);
     });
   }
@@ -876,6 +919,7 @@ LP.agenda = (function () {
     notes: function (b) { var k = b.getAttribute('data-nk'); st.notesOpen[k] = !st.notesOpen[k]; render(); },
     'sk-kind': function (b) { st.skKind = b.getAttribute('data-kind'); render(); },
     'sk-all': function () { st.skAll = !st.skAll; render(); },
+    'sk-pin': function (b) { var s = LP.store.find('Stickies', b.getAttribute('data-sk')); if (s) skTogglePin(s); },
     'sk-remove': function (b) { var s = LP.store.find('Stickies', b.getAttribute('data-sk')); if (s) skRemove(s); },
     'sk-more': function (b) { var s = LP.store.find('Stickies', b.getAttribute('data-sk')); if (s) skMenu(s); },
     'sk-unpaste': function (b) { var s = LP.store.find('Stickies', b.getAttribute('data-sk')); if (s) LP.store.upsert('Stickies', Object.assign({}, s, { ref_type: '', ref_id: '' })); },
@@ -894,6 +938,7 @@ LP.agenda = (function () {
   }
   function onChange(ev) {
     var t = ev.target;
+    if (t.matches && t.matches('[data-sk-date]')) { st.skDate = t.value; var ty = st.el.querySelector('[data-sk-input]'); if (ty) st.skText = ty.value; return; }
     if (t.matches && t.matches('[data-sk-level]')) { st.skLevel = parseInt(t.value, 10) || 0; var typed = st.el.querySelector('[data-sk-input]'); if (typed) st.skText = typed.value; render(); }
   }
   function onClick(ev) {

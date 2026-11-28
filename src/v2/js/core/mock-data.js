@@ -181,7 +181,7 @@ LP.mockSeed = function () {
   /* ---------- Giấy nhớ (Stickies) và liên kết Ghi chú -> bước (DocLinks) ----------
      ref_type: routine_item (bước mẫu của Daily) | task_step | routine | task. Gỡ giấy nhớ = ghi removed_at, không xóa dòng. */
   function sticky(id, text, kind, level, ref, at) {
-    db.stickies.push(base(id, { text: text, kind: kind, level: level, ref_type: ref ? ref[0] : '', ref_id: ref ? ref[1] : '', created_at: at, removed_at: '' }));
+    db.stickies.push(base(id, { text: text, kind: kind, level: level, ref_type: ref ? ref[0] : '', ref_id: ref ? ref[1] : '', created_at: at, removed_at: '', pinned: '', date: '' }));
   }
   sticky('sk-1', 'Cop đúng bản số liệu mới nhất, soát lại 2 lần trước khi gửi TBP', 'nhacnho', 2, ['routine_item', 'ri-r-chiaso-4'], '2026-11-25 07:50');
   sticky('sk-2', 'Báo cáo tuần phải gửi trước 17h hôm nay', 'dungquen', 1, null, '2026-11-25 07:40');
