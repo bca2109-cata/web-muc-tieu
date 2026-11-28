@@ -48,7 +48,7 @@
     var ms = D.monthStart(st.anchor), start = D.startOfWeek(ms), end = D.add(D.startOfWeek(D.monthEnd(ms)), 6);
     var ctx = {
       first: earliestCheck(),
-      ranges: LP.store.get().routines.filter(function (r) { return r.repeat === 'month_range' && LP.util.truthy(r.active); })
+      ranges: LP.store.get().routines.filter(function (r) { return r.repeat === 'month_range' && LP.logic.routines.isLive(r); })
     };
     var heads = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(function (x) { return '<div class="mhead">' + x + '</div>'; }).join('');
     var lab = 'Tháng ' + parseInt(ms.slice(5, 7), 10) + '/' + ms.slice(0, 4);

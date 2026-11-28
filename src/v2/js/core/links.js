@@ -72,7 +72,7 @@ LP.links = (function () {
   // Mọi Daily đang chạy (bước hiệu lực hôm nay) và mọi Ad-hoc / Personal chưa xong, chưa hủy
   function tree() {
     var today = D.today(), daily = [], adhoc = [], personal = [];
-    S().routines.filter(function (r) { return LP.util.truthy(r.active); })
+    S().routines.filter(function (r) { return LP.logic.routines.isLive(r, today); })
       .sort(function (a, b) { return num(a.sort_order) - num(b.sort_order); }).forEach(function (r) {
         daily.push({ type: 'routine', id: r.id, title: r.name, steps: LP.logic.routines.itemsOf(r, today).map(function (it) { return { type: 'routine_item', id: it.id, title: it.title }; }) });
       });

@@ -159,11 +159,11 @@ LP.views = LP.views || {};
     return groups.map(function (g) {
       var rows = all.filter(function (r) { return (r.group || 'cong_viec') === g[0]; });
       return '<section class="mc-group"><h2>' + g[1] + '</h2>' + (rows.length ? '<ul class="mc-rows">' + rows.map(function (r) {
-        var on = LP.util.truthy(r.active), n = currentItems(r).length;
+        var on = LP.logic.routines.isLive(r), n = currentItems(r).length;
         return '<li><button type="button" class="mc-row' + (r.id === cur ? ' is-on' : '') + (on ? '' : ' is-off') + '" data-id="' + esc(r.id) + '">' +
           '<span class="mc-row-main"><span class="mc-row-name">' + LP.cute.html(r.name, 'clipboard') + esc(r.name) + '</span>' +
           '<span class="mc-row-sub muted">' + n + ' hạng mục · ' + esc(repeatText(r)) + '</span></span>' +
-          (on ? '' : ui.pill('Tạm dừng', 'undone')) + '</button></li>';
+          (on ? '' : ui.pill(r.end_date ? 'Kết thúc ' + D.fmt(r.end_date) : 'Tạm dừng', 'undone')) + '</button></li>';
       }).join('') + '</ul>' : '<p class="muted mc-none">Chưa có Daily nào.</p>') + '</section>';
     }).join('');
   }
@@ -229,8 +229,8 @@ LP.views = LP.views || {};
         '<small class="muted">Các ngày trước đó giữ nguyên giờ và tên cũ. Lịch lặp mới chọn "Từ ngày mai" sẽ chạy từ ngày mai.</small></div>') +
       '<p class="form-error" id="mc-err" role="alert" hidden></p>' +
       '<div class="modal-foot mc-foot">' +
-      (isNew ? '' : '<button type="button" class="btn btn-danger" id="mc-del">' + icon('trash', 'ic18') + 'Xóa</button>' +
-        '<button type="button" class="btn" id="mc-pause">' + icon(LP.util.truthy(r.active) ? 'pause' : 'play', 'ic18') + (LP.util.truthy(r.active) ? 'Tạm dừng' : 'Bật lại') + '</button>') +
+      (isNew ? '' : '<button type="button" class="btn btn-danger" id="mc-del">' + icon('trash', 'ic18') + 'Xóa từ ngày…</button>' +
+        '<button type="button" class="btn" id="mc-pause">' + icon(LP.logic.routines.isLive(r) ? 'pause' : 'play', 'ic18') + (LP.logic.routines.isLive(r) ? 'Tạm dừng từ ngày…' : 'Bật lại') + '</button>') +
       '<span class="spacer"></span><button type="button" class="btn" data-back>Hủy</button><button type="submit" class="btn btn-primary" id="mc-save">Lưu</button></div></form>';
     return h;
   }
@@ -297,17 +297,49 @@ LP.views = LP.views || {};
     });
     var del = form.querySelector('#mc-del'), pause = form.querySelector('#mc-pause');
     if (pause) pause.addEventListener('click', function () {
-      var on = LP.util.truthy(r.active);
-      LP.store.upsert('Routines', Object.assign({}, r, { active: on ? '' : 'TRUE' }));
-      ui.toast(on ? 'Đã tạm dừng. Lịch sử cũ giữ nguyên.' : 'Đã bật lại.');
+      if (!LP.logic.routines.isLive(r)) {
+        LP.store.upsert('Routines', Object.assign({}, r, { active: 'TRUE', end_date: '' }));
+        ui.toast('Đã bật lại.'); LP.router.go('mau', { id: r.id }); return;
+      }
+      askEndDate(r, false);
+    });
+    if (del) del.addEventListener('click', function () { askEndDate(r, true); });
+  }
+
+  /* Dừng / xóa Daily từ một ngày: ghi ngày kết thúc (end_date) = ngày trước đó. Các ngày đến hết end_date giữ nguyên Daily,
+     lần tick và thống kê; từ ngày chọn trở đi Daily không còn sinh lượt. "Xóa hẳn" mới mất cả lịch sử. */
+  function askEndDate(r, isDelete) {
+    var T = D.today(), verb = isDelete ? 'Xóa' : 'Tạm dừng';
+    var s = ui.sheet(verb + ' "' + r.name + '" từ ngày nào?',
+      '<p class="muted">Các ngày trước ngày bạn chọn giữ nguyên Daily này, các lần tick và thống kê. Từ ngày chọn trở đi Daily không còn hiện ở Agenda và Lịch.</p>' +
+      '<div class="field"><div class="seg ag-sk-seg" role="radiogroup" aria-label="Từ ngày">' +
+      '<label><input type="radio" name="end-from" value="today"><span class="imp-opt"><small>Từ hôm nay</small></span></label>' +
+      '<label><input type="radio" name="end-from" value="tomorrow" checked><span class="imp-opt"><small>Từ ngày mai</small></span></label>' +
+      '<label><input type="radio" name="end-from" value="date"><span class="imp-opt"><small>Từ ngày chọn</small></span></label></div>' +
+      '<input type="date" class="input" id="end-date" min="' + esc(T) + '" value="' + esc(D.add(T, 1)) + '" aria-label="Ngày bắt đầu không còn Daily"></div>' +
+      '<p class="form-error" id="end-err" hidden></p>' +
+      '<div class="modal-foot"><button type="button" class="btn btn-danger" id="end-hard" ' + (isDelete ? '' : 'hidden') + '>Xóa hẳn cả lịch sử</button><span class="spacer"></span><button type="button" class="btn" data-close>Hủy</button><button type="button" class="btn btn-primary" id="end-ok">' + verb + '</button></div>');
+    var el = s.el, dateEl = el.querySelector('#end-date');
+    el.addEventListener('change', function (e) {
+      if (e.target.name !== 'end-from') return;
+      dateEl.value = e.target.value === 'today' ? T : e.target.value === 'tomorrow' ? D.add(T, 1) : dateEl.value;
+    });
+    dateEl.addEventListener('input', function () { el.querySelector('[name="end-from"][value="date"]').checked = true; });
+    el.querySelector('#end-ok').addEventListener('click', function () {
+      var from = dateEl.value, er = el.querySelector('#end-err');
+      if (!from || from < T) { er.textContent = 'Chọn từ hôm nay trở đi.'; er.hidden = false; return; }
+      s.close();
+      LP.store.upsert('Routines', Object.assign({}, r, { end_date: D.add(from, -1) }));
+      ui.toast('Đã ' + (isDelete ? 'kết thúc' : 'tạm dừng') + ' "' + r.name + '" từ ' + D.fmt(from) + '. Các ngày trước đó giữ nguyên.');
       LP.router.go('mau', { id: r.id });
     });
-    if (del) del.addEventListener('click', function () {
-      ui.confirm('Xóa Daily này?', '"' + r.name + '" sẽ biến mất khỏi Agenda và Lịch. Muốn giữ lịch sử thì chọn Tạm dừng thay vì Xóa.', { ok: 'Xóa', danger: true }).then(function (yes) {
+    var hard = el.querySelector('#end-hard');
+    if (hard) hard.addEventListener('click', function () {
+      s.close();
+      ui.confirm('Xóa hẳn Daily này?', '"' + r.name + '" sẽ biến mất khỏi mọi ngày, kể cả ngày đã qua, và thống kê cũ sẽ đổi. Không khôi phục được.', { ok: 'Xóa hẳn', danger: true }).then(function (yes) {
         if (!yes) return;
         LP.store.remove('Routines', r.id);
-        ui.toast('Đã xóa "' + r.name + '".');
-        LP.router.go('mau');
+        ui.toast('Đã xóa hẳn "' + r.name + '".'); LP.router.go('mau');
       });
     });
   }

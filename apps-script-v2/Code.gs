@@ -8,7 +8,7 @@
 var COMMON = ['id', 'created_at', 'updated_at'];
 // Cột riêng của từng sheet (id, created_at, updated_at luôn đứng đầu; cột deleted luôn đứng cuối để xóa mềm)
 var SHEETS = {
-  Routines: ['name', 'group', 'repeat', 'weekdays', 'month_from', 'month_to', 'done_before', 'importance', 'doc_id', 'heading_id', 'active', 'sort_order'],
+  Routines: ['name', 'group', 'repeat', 'weekdays', 'month_from', 'month_to', 'done_before', 'importance', 'doc_id', 'heading_id', 'active', 'end_date', 'sort_order'],
   RoutineItems: ['routine_id', 'sort_order', 'title', 'time', 'day_offset', 'est_min', 'note', 'link', 'valid_from', 'valid_to'],
   RoutineChecks: ['routine_id', 'item_id', 'run_date', 'status', 'done_at', 'set_time', 'note'],
   Tasks: ['title', 'kind', 'requester', 'due_date', 'due_time', 'do_date', 'do_time', 'duration_min', 'importance', 'goal_id', 'doc_id', 'heading_id', 'status', 'done_at', 'carried_from'],
@@ -61,7 +61,7 @@ function doiMaBiMat() {
 // Tạo sheet thiếu, thêm cột thiếu vào cuối dòng tiêu đề, không đụng cột cũ. Web gọi trước mỗi lần ghi.
 // Kiểm tra cột cho mọi bảng mất hàng chục lần gọi Sheet. Mỗi lần lưu đều chạy thì chậm cả chục giây,
 // nên chỉ chạy một lần mỗi 6 giờ (nhớ bằng CacheService). Đổi COLS_KEY khi thêm cột mới vào SHEETS để buộc chạy lại.
-var COLS_KEY = 'lpv2_cols_ok_5';
+var COLS_KEY = 'lpv2_cols_ok_6';
 function ensureColumnsOnce_() {
   var cache = CacheService.getScriptCache();
   if (cache.get(COLS_KEY)) return;

@@ -344,11 +344,13 @@ module.exports = async function (h) {
     const order = await page.evaluate(() => LP.logic.routines.itemsOf(LP.store.find('Routines', 'r-baocao'), '2026-11-26').map(i => i.title));
     A.deepStrictEqual(order, ['Gửi báo cáo ngày', 'Tổng hợp doanh số']);
     A.strictEqual(await page.evaluate(() => LP.store.get().routineItems.filter(i => i.routine_id === 'r-baocao').length), 2, 'chỉ đổi thứ tự thì không tạo hạng mục mới');
-    await page.click('#mc-pause'); await page.waitForTimeout(80);
+    // Tạm dừng "từ hôm nay": hôm nay không còn lượt, ngày trước đó (hôm qua) giữ nguyên
+    await page.click('#mc-pause'); await page.click('[name="end-from"][value="today"] + .imp-opt'); await page.click('#end-ok'); await page.waitForTimeout(100);
     A.ok(await page.evaluate(() => LP.logic.routines.runsFor('2026-11-26').every(r => r.routine.id !== 'r-baocao')), 'tạm dừng thì không có lượt');
-    A.ok((await page.locator('.mc-row.is-on').innerText()).includes('Tạm dừng'));
-    await page.click('#mc-del'); await page.click('[data-ans="1"]'); await page.waitForTimeout(80);
-    A.ok(await page.evaluate(() => !LP.store.find('Routines', 'r-baocao')), 'xóa mẫu');
+    A.ok(await page.evaluate(() => LP.logic.routines.scheduled(LP.store.find('Routines', 'r-baocao'), '2026-11-24')), 'ngày trước ngày dừng vẫn còn lượt');
+    A.ok((await page.locator('.mc-row.is-on').innerText()).includes('Kết thúc'));
+    await page.click('#mc-del'); await page.click('#end-hard'); await page.click('[data-ans="1"]'); await page.waitForTimeout(80);
+    A.ok(await page.evaluate(() => !LP.store.find('Routines', 'r-baocao')), 'xóa hẳn mẫu');
     // Bỏ một hạng mục: ngày cũ vẫn thấy
     await page.evaluate(() => LP.router.go('mau', { id: 'r-toi' })); await page.waitForTimeout(60);
     await page.locator('.mc-item').last().locator('[data-act="del"]').click();

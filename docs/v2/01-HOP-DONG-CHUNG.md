@@ -70,7 +70,7 @@ Dòng 1 là header. Ngày dạng `yyyy-mm-dd`, giờ dạng `HH:MM`. Mỗi dòng
 
 | Sheet | Cột (ngoài id, created_at, updated_at) |
 |---|---|
-| `Routines` (mẫu) | name, group (`cong_viec`/`ca_nhan`), repeat (`weekday`/`month_range`), weekdays (`1,2,3,4,5,6`; 1 = T2), month_from, month_to, done_before, importance (1–3), doc_id, heading_id, active, sort_order |
+| `Routines` (mẫu) | name, group (`cong_viec`/`ca_nhan`), repeat (`weekday`/`month_range`), weekdays (`1,2,3,4,5,6`; 1 = T2), month_from, month_to, done_before, importance (1–3), doc_id, heading_id, active, end_date (ngày cuối còn chạy; trống = chạy mãi. Xóa hoặc tạm dừng từ ngày D thì ghi D-1, các ngày đến hết end_date giữ nguyên lượt, lần tick và thống kê), sort_order |
 | `RoutineItems` | routine_id, sort_order, title, time, day_offset (0/1), est_min, note, link, valid_from, valid_to |
 | `RoutineChecks` | routine_id, item_id, run_date, status (`done`/`skipped`/`carried`), done_at, set_time (giờ đặt khi xếp việc tồn), note |
 | `Tasks` | title, kind (`adhoc`/`canhan`), requester, due_date, due_time, do_date, do_time, duration_min, importance, goal_id, doc_id, heading_id, status (`todo`/`done`), done_at, carried_from, deleted |

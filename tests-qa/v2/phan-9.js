@@ -365,6 +365,24 @@ module.exports = async function (h) {
     A.ok(/Cách chia số/.test(t2) && !/Chuẩn bị/.test(t2), 'bước 2 phải chỉ có mục Cách chia số: ' + t2);
   });
 
+  await h.test('Xóa Daily từ ngày 30/11: 24-29/11 giữ nguyên lượt, lần tick và thống kê; từ 30/11 không còn', async () => {
+    const page = await h.open({ query: 'mock=1&today=2026-11-25&now=21:31', hash: '#/mau?id=r-baocao' });
+    await page.waitForSelector('#mc-del');
+    const before = await page.evaluate(() => ['2026-11-24', '2026-11-27', '2026-11-30'].map(d => LP.logic.routines.runsFor(d).filter(r => r.routine.id === 'r-baocao').length));
+    await page.click('#mc-del');
+    await page.click('[name="end-from"][value="date"] + .imp-opt');
+    await page.fill('#end-date', '2026-11-30');
+    await page.click('#end-ok');
+    await page.waitForTimeout(150);
+    const after = await page.evaluate(() => ['2026-11-24', '2026-11-27', '2026-11-30', '2026-12-01'].map(d => LP.logic.routines.runsFor(d).filter(r => r.routine.id === 'r-baocao').length));
+    A.ok(before[0] > 0 && before[1] > 0, 'ví dụ phải có lượt trước khi xóa');
+    A.strictEqual(after[0], before[0]);
+    A.strictEqual(after[1], before[1]);
+    A.strictEqual(after[2], 0);
+    A.strictEqual(after[3], 0);
+    A.strictEqual(await page.evaluate(() => LP.store.find('Routines', 'r-baocao').end_date), '2026-11-29');
+  });
+
   await h.test('Ghi chú: hộp chọn ẩn Ad-hoc/Personal đã xong hoặc hủy', async () => {
     const page = await h.open({ hash: '#/ghi-chu?doc=d-y-tuong' });
     await page.waitForSelector('.gc-edit');

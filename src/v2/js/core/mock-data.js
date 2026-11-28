@@ -25,7 +25,7 @@ LP.mockSeed = function () {
   function routine(id, name, group, repeat, extra) {
     db.routines.push(base(id, Object.assign({
       name: name, group: group, repeat: repeat, weekdays: '1,2,3,4,5,6', month_from: '', month_to: '', done_before: '',
-      importance: 1, doc_id: '', heading_id: '', active: 'TRUE', sort_order: db.routines.length + 1
+      importance: 1, doc_id: '', heading_id: '', active: 'TRUE', end_date: '', sort_order: db.routines.length + 1
     }, extra)));
   }
   function item(rid, n, title, time, offset, est, extra) {

@@ -54,9 +54,12 @@ LP.logic.routines = (function () {
 
   function workdaysBetween(a, b) { return D.range(a, b).filter(D.isWorkday); }
 
+  // Daily còn chạy tại ngày d (mặc định hôm nay): chưa tạm dừng và chưa qua ngày kết thúc
+  function isLive(r, d) { d = d || D.today(); return truthy(r.active) && !(r.end_date && r.end_date < d); }
   // Lịch lặp có khớp ngày d không (chưa xét đã tick hết với mẫu theo khoảng)
   function scheduled(routine, d) {
     if (!truthy(routine.active) || !D.isWorkday(d)) return false;
+    if (routine.end_date && d > routine.end_date) return false;   // đã kết thúc: các ngày trước ngày kết thúc giữ nguyên lịch sử
     if ((routine.created_at || '').slice(0, 10) > d) return false;   // mẫu chưa tồn tại thì không sinh lượt (không tính bỏ sót ngày trước khi tạo)
     if (routine.repeat === 'month_range') return !!monthWindow(routine, d);
     return String(routine.weekdays || '').split(',').map(function (x) { return x.trim(); }).indexOf(String(D.dow(d))) >= 0;
@@ -305,7 +308,7 @@ LP.logic.routines = (function () {
 
   return {
     runsFor: runsFor, decidedUnits: decidedUnits, itemsFor: itemsFor, plusOneFor: plusOneFor, leftovers: leftovers, missedOn: missedOn,
-    check: check, checkOf: checkOf, summary: summary, scheduled: scheduled, monthWindow: monthWindow, itemsOf: itemsOf,
+    check: check, checkOf: checkOf, summary: summary, scheduled: scheduled, isLive: isLive, monthWindow: monthWindow, itemsOf: itemsOf,
     byId: function (id) { return byId(S().routines, id); }
   };
 })();
