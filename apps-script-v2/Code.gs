@@ -21,16 +21,18 @@ var SHEETS = {
   DaysOff: ['date', 'note'],
   Settings: ['key', 'value'],
   Docs: ['space', 'title', 'sort_order', 'headings'],
-  DocChunks: ['doc_id', 'part', 'content']
+  DocChunks: ['doc_id', 'part', 'content'],
+  Stickies: ['text', 'kind', 'level', 'ref_type', 'ref_id', 'removed_at'],
+  DocLinks: ['doc_id', 'ref_type', 'ref_id']
 };
 // Khóa trong dữ liệu trả về cho web (DocChunks không trả về ở action load)
 var STATE_KEYS = {
   Routines: 'routines', RoutineItems: 'routineItems', RoutineChecks: 'routineChecks', Tasks: 'tasks', TaskSteps: 'taskSteps',
   Habits: 'habits', HabitLogs: 'habitLogs', Goals: 'goals', Reviews: 'reviews', Interruptions: 'interruptions',
-  DaysOff: 'daysOff', Settings: 'settings', Docs: 'docs'
+  DaysOff: 'daysOff', Settings: 'settings', Docs: 'docs', Stickies: 'stickies', DocLinks: 'docLinks'
 };
 // Cột lưu dạng số. Mọi cột khác lưu dạng chữ để ngày (yyyy-mm-dd) và giờ (HH:MM) giữ nguyên
-var NUMBER_COLS = ['sort_order', 'day_offset', 'est_min', 'duration_min', 'importance', 'target', 'actual', 'month_from', 'month_to', 'part'];
+var NUMBER_COLS = ['sort_order', 'day_offset', 'est_min', 'duration_min', 'importance', 'target', 'actual', 'month_from', 'month_to', 'part', 'level'];
 // Bảng lọc theo ngày khi web gửi range { from, to }
 var RANGE_FIELD = { RoutineChecks: 'run_date', HabitLogs: 'date', Interruptions: 'date' };
 
@@ -59,7 +61,7 @@ function doiMaBiMat() {
 // Tạo sheet thiếu, thêm cột thiếu vào cuối dòng tiêu đề, không đụng cột cũ. Web gọi trước mỗi lần ghi.
 // Kiểm tra cột cho mọi bảng mất hàng chục lần gọi Sheet. Mỗi lần lưu đều chạy thì chậm cả chục giây,
 // nên chỉ chạy một lần mỗi 6 giờ (nhớ bằng CacheService). Đổi COLS_KEY khi thêm cột mới vào SHEETS để buộc chạy lại.
-var COLS_KEY = 'lpv2_cols_ok_1';
+var COLS_KEY = 'lpv2_cols_ok_2';
 function ensureColumnsOnce_() {
   var cache = CacheService.getScriptCache();
   if (cache.get(COLS_KEY)) return;

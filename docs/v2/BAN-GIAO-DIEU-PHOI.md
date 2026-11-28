@@ -29,7 +29,7 @@
   - Bản dữ liệu mẫu: thêm `?mock=1&today=2026-11-25&now=11:05` vào đường dẫn.
   - Web cũ nằm ở `src/` ngoài `v2/`. **Không sửa web cũ.**
 - **Google Sheet V2 "Life Planner V2 - dữ liệu":** https://docs.google.com/spreadsheets/d/1Eng942VC3bmnTc16LU35KLQsr6xNAXYjLlm-ikHqyZk/edit
-  - Gồm 14 sheet: Routines, RoutineItems, RoutineChecks, Tasks, TaskSteps, Habits, HabitLogs, Goals, Reviews, Interruptions, DaysOff, Settings, Docs, DocChunks.
+  - Gồm 16 sheet: Routines, RoutineItems, RoutineChecks, Tasks, TaskSteps, Habits, HabitLogs, Goals, Reviews, Interruptions, DaysOff, Settings, Docs, DocChunks, Stickies, DocLinks.
 - **Apps Script "Life Planner V2 API":** https://script.google.com/u/0/home/projects/1IVZcFNIq4OY06iHkF6x35e4AcaqtovMSDdK9hHPMMYxgxV9f7ZRCeRc9/edit
   - Gồm 2 file: `Mã.gs` (= `apps-script-v2/Code.gs`) và `Docs.gs`. Hiện đang chạy **phiên bản 2**, triển khai lúc 26/11 14:24.
   - URL Web App (đã điền trong `src/v2/js/core/config.js`): `https://script.google.com/macros/s/AKfycby-Jn9LrBWL9eCZuU_n1ph7hwSGAc62RB2CIPo5dEPybk03oRY5pnXB482zItL9Pbtn/exec`

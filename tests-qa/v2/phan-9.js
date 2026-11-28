@@ -1,0 +1,268 @@
+/* V2 · test Giấy nhớ ở Agenda và Ghi chú gắn vào việc con. Chạy: npm run test:v2 -- phan-9 */
+module.exports = async function (h) {
+  const A = h.assert;
+  const OPEN = { hash: '#/agenda' };
+  const toast = page => page.evaluate(() => (document.querySelector('.toast .msg') || {}).textContent || '');
+  const count = page => page.evaluate(() => document.querySelectorAll('.ag-sk-note').length);
+  const title = page => page.textContent('.ag-sk-h');
+  async function add(page, text, level, kind) {
+    if (level != null) await page.selectOption('.ag-sk-level', String(level));
+    if (kind) await page.click('.ag-sk-kb[data-kind="' + kind + '"]');
+    await page.fill('.ag-sk-input', text);
+    await page.press('.ag-sk-input', 'Enter');
+    await page.waitForTimeout(80);
+  }
+
+  await h.test('Giấy nhớ: dữ liệu mẫu 5 tờ, rất nghiêm trọng trước rồi quan trọng rồi thường', async () => {
+    const page = await h.open(OPEN);
+    A.ok(/Giấy nhớ · 5 tờ/.test(await title(page)), await title(page));
+    const lv = await page.$$eval('.ag-sk-note', n => n.map(x => +x.dataset.level));
+    A.deepStrictEqual(lv, [2, 1, 0, 0, 0]);
+    // 2 cột cho tờ rất nghiêm trọng, có dấu đóng
+    A.ok(await page.isVisible('.ag-sk-note.is-l2 .ag-sk-stamp'));
+    A.strictEqual((await page.textContent('.ag-sk-stamp')).trim(), 'RẤT NGHIÊM TRỌNG');
+    A.ok(/Quan trọng/.test(await page.textContent('.ag-sk-note.is-l1 .ag-sk-lv')));
+    const span = await page.$eval('.ag-sk-note.is-l2', n => getComputedStyle(n).gridColumnStart);
+    A.strictEqual(span, 'span 2');
+    h.noErrors(page);
+  });
+
+  await h.test('Giấy nhớ: chỉ hiện khi xem hôm nay, ngày khác ẩn', async () => {
+    const page = await h.open({ hash: '#/agenda?date=2026-11-24' });
+    A.strictEqual(await page.locator('.ag-sk').count(), 0);
+    const today = await h.open(OPEN);
+    A.strictEqual(await today.locator('.ag-sk').count(), 1);
+  });
+
+  await h.test('Dán giấy: gõ chữ rồi Enter thì thêm một tờ, ô nhập trống lại', async () => {
+    const page = await h.open(OPEN);
+    await add(page, 'Gọi lại cho khách VIP', 0, 'canhoi');
+    A.strictEqual(await count(page), 6);
+    A.ok(/Giấy nhớ · 6 tờ/.test(await title(page)));
+    A.ok((await page.textContent('.ag-sk-grid')).includes('Gọi lại cho khách VIP'));
+    A.strictEqual(await page.inputValue('.ag-sk-input'), '');
+    const row = await page.evaluate(() => LP.store.get().stickies.filter(s => s.text === 'Gọi lại cho khách VIP')[0]);
+    A.strictEqual(row.kind, 'canhoi'); A.strictEqual(+row.level, 0); A.strictEqual(row.removed_at, '');
+    // tờ mới đứng đầu nhóm thường
+    const first0 = await page.$$eval('.ag-sk-note[data-level="0"] .ag-sk-text', n => n[0].textContent);
+    A.strictEqual(first0, 'Gọi lại cho khách VIP');
+    // 5 ô loại, không mở form
+    A.strictEqual(await page.locator('.ag-sk-kb').count(), 5);
+    A.strictEqual(await page.locator('.modal').count(), 0);
+  });
+
+  await h.test('Dán giấy rỗng thì báo "Viết nội dung giấy nhớ trước đã"', async () => {
+    const page = await h.open(OPEN);
+    await page.press('.ag-sk-input', 'Enter');
+    A.strictEqual(await toast(page), 'Viết nội dung giấy nhớ trước đã');
+    await page.fill('.ag-sk-input', '   ');
+    await page.press('.ag-sk-input', 'Enter');
+    A.strictEqual(await count(page), 5);
+  });
+
+  await h.test('Giới hạn 2 tờ rất nghiêm trọng: dán và đổi mức tờ thứ 3 đều bị chặn', async () => {
+    const MSG = 'Đã có 2 tờ rất nghiêm trọng. Hạ bớt một tờ trước nhé.';
+    const page = await h.open(OPEN);
+    await add(page, 'Tờ nghiêm trọng thứ hai', 2);
+    A.strictEqual(await count(page), 6);
+    await add(page, 'Tờ thứ ba', 2);
+    A.strictEqual(await toast(page), MSG);
+    A.strictEqual(await count(page), 6);
+    // đổi mức một tờ thường lên rất nghiêm trọng cũng bị chặn
+    await page.click('.ag-sk-note[data-level="0"] .ag-sk-more');
+    await page.click('input[name="sk-lv"][value="2"] + .imp-opt');
+    await page.waitForTimeout(80);
+    A.strictEqual(await toast(page), MSG);
+    A.strictEqual(await page.locator('.ag-sk-note.is-l2').count(), 2);
+    // hạ một tờ xuống thì dán lại được
+    await page.click('.ag-sk-note.is-l2 .ag-sk-more');
+    await page.click('input[name="sk-lv"][value="1"] + .imp-opt');
+    await page.waitForTimeout(80);
+    A.strictEqual(await page.locator('.ag-sk-note.is-l2').count(), 1);
+    await add(page, 'Tờ nghiêm trọng mới', 2);
+    A.strictEqual(await page.locator('.ag-sk-note.is-l2').count(), 2);
+  });
+
+  await h.test('Gỡ giấy: tờ thường gỡ ngay (ghi removed_at), tờ rất nghiêm trọng phải xác nhận', async () => {
+    const page = await h.open(OPEN);
+    await page.click('.ag-sk-note[data-level="0"] .ag-sk-x');
+    await page.waitForTimeout(80);
+    A.strictEqual(await count(page), 4);
+    const kept = await page.evaluate(() => LP.store.get().stickies.filter(s => s.removed_at).length);
+    A.strictEqual(kept, 1);   // dòng còn trong sheet, chỉ có removed_at
+    // tờ rất nghiêm trọng: hộp xác nhận
+    await page.click('.ag-sk-note.is-l2 .ag-sk-x');
+    await page.waitForSelector('.modal [data-ans]');
+    A.strictEqual(await count(page), 4);
+    await page.click('.modal [data-ans="0"]');
+    await page.waitForTimeout(80);
+    A.strictEqual(await count(page), 4);
+    await page.click('.ag-sk-note.is-l2 .ag-sk-x');
+    await page.click('.modal [data-ans="1"]');
+    await page.waitForTimeout(100);
+    A.strictEqual(await count(page), 3);
+    A.strictEqual(await page.locator('.ag-sk-note.is-l2').count(), 0);
+  });
+
+  await h.test('Bảng trống: một dòng mảnh, không nút thừa', async () => {
+    const page = await h.open(OPEN);
+    await page.evaluate(() => LP.store.get().stickies.slice().forEach(s => LP.store.upsert('Stickies', Object.assign({}, s, { removed_at: '2026-11-25 11:05' }))));
+    await page.waitForSelector('.ag-sk-empty');
+    A.strictEqual((await page.textContent('.ag-sk-empty')).trim(), 'Chưa có giấy nhớ nào. Nghĩ ra gì thì ghi vào ô bên phải.');
+    A.strictEqual(await page.locator('.ag-sk-grid,.ag-sk-rest').count(), 0);
+    A.ok(/Giấy nhớ · 0 tờ/.test(await title(page)));
+  });
+
+  await h.test('Hơn 8 tờ chỉ hiện 8, có nút "+N tờ nữa" để mở hết (tờ rất nghiêm trọng luôn hiện)', async () => {
+    const page = await h.open(OPEN);
+    for (let i = 1; i <= 5; i++) await add(page, 'Tờ thêm ' + i, 0);
+    A.strictEqual(await count(page), 8);
+    A.ok(/Giấy nhớ · 10 tờ/.test(await title(page)));
+    A.strictEqual((await page.textContent('.ag-sk-rest .chip')).trim(), '+2 tờ nữa');
+    A.strictEqual(await page.locator('.ag-sk-note.is-l2').count(), 1);
+    await page.click('.ag-sk-rest .chip');
+    A.strictEqual(await count(page), 10);
+    A.strictEqual((await page.textContent('.ag-sk-rest .chip')).trim(), 'Thu gọn');
+    await page.click('.ag-sk-rest .chip');
+    A.strictEqual(await count(page), 8);
+  });
+
+  await h.test('Dán vào bước: nhãn hiện sau tên bước, dòng "Dán vào" dưới tờ, bỏ dán thì mất', async () => {
+    const page = await h.open(OPEN);
+    // tờ mẫu đã dán vào "Cop lại lần cuối"
+    const seeded = page.locator('.ag-item', { hasText: 'Cop lại lần cuối' }).locator('.ag-sk-badge');
+    A.strictEqual(await seeded.count(), 1);
+    A.ok(/^Cop đúng bản số liệu/.test((await seeded.textContent()).trim()));
+    A.ok((await seeded.textContent()).trim().length <= 24);
+    A.ok(/Dán vào: Chia số AI Class › Cop lại lần cuối/.test(await page.textContent('.ag-sk-note.is-l2 .ag-sk-pasted')));
+    // dán một tờ thường vào bước của Ad-hoc, chọn qua hộp có nhóm theo việc lớn
+    await page.click('.ag-sk-note[data-level="0"] .ag-sk-more');
+    await page.click('[data-m="paste"]');
+    await page.waitForSelector('.lk-list');
+    const groups = await page.$$eval('.lk-gh', n => n.map(x => x.textContent));
+    A.deepStrictEqual(groups, ['DAILY', 'AD-HOC', 'PERSONAL']);
+    await page.click('.lk-step:has-text("Lấy dữ liệu nguồn")');
+    await page.waitForTimeout(100);
+    const note = page.locator('.ag-sk-note[data-level="0"]').first();
+    A.ok(/Dán vào: BC phân tích nguồn T11 › Lấy dữ liệu nguồn/.test(await note.locator('.ag-sk-pasted').textContent()));
+    const badge = page.locator('.ag-item', { hasText: 'Lấy dữ liệu nguồn' }).locator('.ag-sk-badge');
+    A.strictEqual(await badge.count(), 1);
+    // bấm chữ "Dán vào" thì cuộn tới đúng bước (bước được tô sáng)
+    await note.locator('.ag-sk-goto').click();
+    await page.waitForFunction(() => document.querySelector('.ag-item.is-found'));
+    A.ok(/Lấy dữ liệu nguồn/.test(await page.textContent('.ag-item.is-found')));
+    // bỏ dán
+    await note.locator('.ag-sk-unpaste').click();
+    await page.waitForTimeout(80);
+    A.strictEqual(await page.locator('.ag-item', { hasText: 'Lấy dữ liệu nguồn' }).locator('.ag-sk-badge').count(), 0);
+    h.noErrors(page);
+  });
+
+  await h.test('Ghi chú ở Agenda: bấm TÊN bước mở/đóng khung, bấm ô vuông chỉ tích', async () => {
+    const page = await h.open(OPEN);
+    const row = page.locator('.ag-run .ag-item', { hasText: 'Chia số cho các tổ' });
+    A.strictEqual(await page.locator('.ag-notes').count(), 0);
+    await row.locator('.ag-note-toggle').click();
+    await page.waitForSelector('.ag-notes .ag-note-h');
+    A.strictEqual((await page.textContent('.ag-notes .ag-note-h')).trim(), 'Hướng dẫn chia số AI Class');
+    A.ok(await page.locator('.ag-notes .ag-note-l').count() <= 6);
+    A.ok(await page.isVisible('.ag-note-more'));
+    A.ok(/ghi-chu\?doc=d-chiaso/.test(await page.getAttribute('.ag-note-more', 'href')));
+    A.strictEqual(await row.locator('.ag-note-toggle').getAttribute('aria-expanded'), 'true');
+    await row.locator('.ag-note-toggle').click();
+    A.strictEqual(await page.locator('.ag-notes').count(), 0);
+    // ô vuông chỉ để tích, không mở ghi chú
+    await row.locator('.tick').click();
+    await page.waitForTimeout(100);
+    A.strictEqual(await page.locator('.ag-notes').count(), 0);
+    A.strictEqual(await page.locator('.ag-run .ag-item', { hasText: 'Chia số cho các tổ' }).locator('.tick').getAttribute('aria-pressed'), 'true');
+    // bước không có ghi chú: tên không bấm được
+    A.strictEqual(await page.locator('.ag-run .ag-item', { hasText: 'Gửi file cho TBP' }).locator('.ag-note-toggle').count(), 0);
+    // mở lại, bấm "Mở đầy đủ" thì sang Ghi chú đúng tài liệu
+    await page.locator('.ag-run .ag-item', { hasText: 'Chia số cho các tổ' }).locator('.ag-note-toggle').click();
+    await page.click('.ag-note-more');
+    await page.waitForSelector('.gc-edit');
+    A.strictEqual(await page.inputValue('.gc-title'), 'Hướng dẫn chia số AI Class');
+    h.noErrors(page);
+  });
+
+  await h.test('Ghi chú ở Agenda: nhiều ghi chú xếp chồng; ghi chú gắn vào việc lớn hiện ở đầu khối', async () => {
+    const page = await h.open(OPEN);
+    await page.evaluate(() => { LP.links.attach('d-y-tuong', 'routine_item', 'ri-r-chiaso-1'); LP.links.attach('d-chiaso', 'routine', 'r-baocao'); });
+    await page.locator('.ag-run .ag-item', { hasText: 'Lấy số liệu từ LMS' }).locator('.ag-note-toggle').click();
+    await page.waitForSelector('.ag-note');
+    A.strictEqual(await page.locator('.ag-run .ag-note').count(), 2);
+    const head = page.locator('.ag-run[aria-label="Báo cáo cuối ngày"] .ag-sec-head .ag-note-toggle');
+    A.strictEqual(await head.count(), 1);
+    await head.click();
+    A.strictEqual(await page.locator('.ag-run[aria-label="Báo cáo cuối ngày"] .ag-note').count(), 1);
+    // Ad-hoc: bước có ghi chú gắn qua DocLinks (mẫu: Lấy dữ liệu nguồn)
+    A.strictEqual(await page.locator('.ag-tasks .ag-note-toggle').count(), 1);
+  });
+
+  await h.test('Chế độ Toàn cảnh cũng có nhãn giấy nhớ và khung ghi chú', async () => {
+    const page = await h.open(OPEN);
+    await page.click('[data-act="mode"][data-mode="overview"]');
+    await page.waitForSelector('.ag-tl-row');
+    A.ok(await page.locator('.ag-tl-row .ag-sk-badge').count() >= 1);
+    await page.locator('.ag-tl-row', { hasText: 'Lấy số liệu từ LMS' }).locator('.ag-note-toggle').click();
+    A.strictEqual(await page.locator('.ag-tl-row .ag-notes').count(), 1);
+    await h.noOverflow(page);
+  });
+
+  await h.test('Ghi chú: gắn và gỡ liên kết trong màn Ghi chú, danh sách ghi "gắn N bước" / "chưa gắn"', async () => {
+    const page = await h.open({ hash: '#/ghi-chu?doc=d-y-tuong' });
+    await page.waitForSelector('.gc-edit');
+    A.strictEqual((await page.textContent('.gc-links-l')).trim(), 'Gắn vào việc');
+    A.strictEqual(await page.locator('.gc-lk-chip').count(), 1);
+    A.ok(/Ad-hoc · BC phân tích nguồn T11 › Lấy dữ liệu nguồn/.test(await page.textContent('.gc-lk-chip')));
+    A.ok(/gắn 1 bước/.test(await page.textContent('.gc-docrow[data-doc="d-y-tuong"]')));
+    // một tài liệu chưa gắn
+    await page.click('.gc-docrow[data-doc="d-chiaso"]'); await page.waitForSelector('.gc-edit');
+    A.ok(/gắn 2 bước/.test(await page.textContent('.gc-docrow[data-doc="d-chiaso"]')));
+    await page.click('.gc-docrow[data-doc="d-y-tuong"]'); await page.waitForSelector('.gc-edit');
+    // gỡ
+    await page.click('.gc-lk-x');
+    await page.waitForTimeout(80);
+    A.strictEqual(await page.locator('.gc-lk-chip').count(), 0);
+    A.ok(/chưa gắn/.test(await page.textContent('.gc-docrow[data-doc="d-y-tuong"]')));
+    // gắn lại qua hộp chọn: có ô tìm, nhóm, dấu ✓
+    await page.click('[data-link-add]');
+    await page.waitForSelector('.lk-list');
+    A.strictEqual((await page.getAttribute('.lk-find input', 'placeholder')), 'Tìm việc hoặc bước…');
+    A.deepStrictEqual(await page.$$eval('.lk-gh', n => n.map(x => x.textContent)), ['DAILY', 'AD-HOC', 'PERSONAL']);
+    await page.fill('.lk-find input', 'du lieu nguon');   // tìm không dấu
+    A.strictEqual(await page.locator('.lk-step:visible').count(), 1);
+    await page.click('.lk-step:visible');
+    A.ok(await page.locator('.lk-step.is-on .lk-ck .icon').count() === 1);
+    await page.fill('.lk-find input', 'BC phân tích');   // gắn thêm vào việc lớn
+    await page.click('.lk-parent:visible');
+    await page.click('.modal [data-close].btn');
+    await page.waitForTimeout(100);
+    A.strictEqual(await page.locator('.gc-lk-chip').count(), 2);
+    A.ok(/gắn 2 bước/.test(await page.textContent('.gc-docrow[data-doc="d-y-tuong"]')));
+    // bấm mục đã gắn một lần nữa thì gỡ
+    await page.click('[data-link-add]');
+    await page.waitForSelector('.lk-list');
+    await page.click('.lk-opt.is-on >> nth=0');
+    await page.click('.modal [data-close].btn');
+    A.strictEqual(await page.locator('.gc-lk-chip').count(), 1);
+    h.noErrors(page);
+  });
+
+  await h.test('Ghi chú: hộp chọn ẩn Ad-hoc/Personal đã xong hoặc hủy', async () => {
+    const page = await h.open({ hash: '#/ghi-chu?doc=d-y-tuong' });
+    await page.waitForSelector('.gc-edit');
+    await page.evaluate(() => { const t = LP.store.get().tasks.filter(x => x.id === 't-email')[0]; LP.store.upsert('Tasks', Object.assign({}, t, { status: 'done' })); });
+    await page.click('[data-link-add]');
+    await page.waitForSelector('.lk-list');
+    const txt = await page.textContent('.lk-list');
+    A.ok(!txt.includes('Trả lời email đối tác'), 'việc đã xong vẫn hiện');
+    A.ok(txt.includes('BC phân tích nguồn T11') && txt.includes('Gia hạn bảo hiểm xe'));
+  });
+
+  await h.test('Giấy nhớ: không cuộn ngang, không lỗi JS ở 390 và 1280, sáng và tối', async () => {
+    await h.checkScreen('agenda');
+    await h.checkScreen('ghi-chu', 'doc=d-chiaso');
+  });
+};

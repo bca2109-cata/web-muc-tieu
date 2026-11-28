@@ -11,6 +11,13 @@ LP.createMockApi = function (opts) {
     if (db) return db;
     try { var raw = localStorage.getItem(KEY); if (raw) db = JSON.parse(raw); } catch (e) { db = null; }
     if (!db || !db.routines) { db = LP.mockSeed(); persist(); }
+    // Bản lưu cũ chưa có 2 sheet mới: thêm vào kèm dữ liệu mẫu (không đụng dữ liệu cũ)
+    if (!db.stickies || !db.docLinks) {
+      var fresh = LP.mockSeed();
+      if (!db.stickies) db.stickies = fresh.stickies;
+      if (!db.docLinks) db.docLinks = fresh.docLinks;
+      persist();
+    }
     return db;
   }
   function key(sheet) { var k = LP.config.SHEETS[sheet]; if (!k) throw new Error('Sheet không hợp lệ: ' + sheet); return k; }
@@ -64,7 +71,7 @@ LP.createMockApi = function (opts) {
       // Trả cả tài liệu đã xóa (deleted: TRUE) như Docs.gs, để Thùng rác có danh sách sau khi tải lại
       return Promise.resolve(LP.util.clone(open().docs));
     },
-    docGet: function (id) {
+    docGet: function (id, peek) {
       if (docFail(api.__failDocGet, id)) return Promise.reject(new Error('Lỗi giả lập (docGet)'));
       var d = open(), r = d.docs.filter(function (x) { return x.id === id; })[0];
       if (!r) return Promise.reject(new Error('Không thấy tài liệu'));

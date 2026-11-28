@@ -18,7 +18,7 @@ LP.mockSeed = function () {
 
   var db = {
     routines: [], routineItems: [], routineChecks: [], tasks: [], taskSteps: [], habits: [], habitLogs: [],
-    goals: [], reviews: [], interruptions: [], daysOff: [], settings: [], docs: []
+    goals: [], reviews: [], interruptions: [], daysOff: [], settings: [], docs: [], stickies: [], docLinks: []
   };
 
   /* ---------- Mẫu công việc ---------- */
@@ -177,5 +177,20 @@ LP.mockSeed = function () {
     'd-chiaso': '# Chuẩn bị\nLấy số liệu từ LMS lúc 8h.\n\n# Cách chia số\nChia đều theo tổ, ưu tiên tổ ít học viên.',
     'd-y-tuong': 'Viết ý tưởng ở đây.'
   };
+
+  /* ---------- Giấy nhớ (Stickies) và liên kết Ghi chú -> bước (DocLinks) ----------
+     ref_type: routine_item (bước mẫu của Daily) | task_step | routine | task. Gỡ giấy nhớ = ghi removed_at, không xóa dòng. */
+  function sticky(id, text, kind, level, ref, at) {
+    db.stickies.push(base(id, { text: text, kind: kind, level: level, ref_type: ref ? ref[0] : '', ref_id: ref ? ref[1] : '', created_at: at, removed_at: '' }));
+  }
+  sticky('sk-1', 'Cop đúng bản số liệu mới nhất, soát lại 2 lần trước khi gửi TBP', 'nhacnho', 2, ['routine_item', 'ri-r-chiaso-4'], '2026-11-25 07:50');
+  sticky('sk-2', 'Báo cáo tuần phải gửi trước 17h hôm nay', 'dungquen', 1, null, '2026-11-25 07:40');
+  sticky('sk-3', 'Thử vẽ dashboard doanh số theo tuần thay vì theo tháng', 'ytuong', 0, null, '2026-11-24 16:20');
+  sticky('sk-4', 'Hỏi kế toán hạn nộp hóa đơn tháng 11', 'canhoi', 0, null, '2026-11-24 10:05');
+  sticky('sk-5', 'Mua quà sinh nhật cho mẹ', 'canhan', 0, null, '2026-11-23 20:30');
+  function docLink(id, docId, refType, refId) { db.docLinks.push(base(id, { doc_id: docId, ref_type: refType, ref_id: refId, created_at: '2026-11-24 09:00' })); }
+  docLink('dl-1', 'd-chiaso', 'routine_item', 'ri-r-chiaso-1');
+  docLink('dl-2', 'd-chiaso', 'routine_item', 'ri-r-chiaso-2');
+  docLink('dl-3', 'd-y-tuong', 'task_step', 'st-t-bcnguon-1');
   return db;
 };

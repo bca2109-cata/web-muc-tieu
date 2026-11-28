@@ -16,7 +16,7 @@ var LP = window.LP || (window.LP = {});
       Routines: 'routines', RoutineItems: 'routineItems', RoutineChecks: 'routineChecks',
       Tasks: 'tasks', TaskSteps: 'taskSteps', Habits: 'habits', HabitLogs: 'habitLogs',
       Goals: 'goals', Reviews: 'reviews', Interruptions: 'interruptions', DaysOff: 'daysOff',
-      Settings: 'settings', Docs: 'docs'
+      Settings: 'settings', Docs: 'docs', Stickies: 'stickies', DocLinks: 'docLinks'
     },
     ROUTES: ['agenda', 'lich', 'ghi-chu', 'muc-tieu', 'tong-ket', 'cai-dat', 'mau', 'soat', 'ton'],
     TOKEN_KEY: 'lpv2_token'

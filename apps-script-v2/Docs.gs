@@ -10,7 +10,7 @@ var DOC_CHUNK = 45000;
 function docsHandle_(req) {
   var a = req.action;
   if (a === 'docsIndex') return docsIndex_();
-  if (a === 'docGet') return docGet_(req.id);
+  if (a === 'docGet') return docGet_(req.id, req.peek);
   if (a === 'docSave') return docsLocked_(function () { return docSave_(req.doc); });
   if (a === 'docDelete') return docsLocked_(function () { return docDelete_(req.id); });
   throw new Error('Thao tác không hợp lệ: ' + a);
@@ -89,12 +89,14 @@ function docsIndex_() {
   return docsRead_('Docs').map(docPublic_);
 }
 
-function docGet_(id) {
+// peek = true: chỉ đọc đoạn đầu tiên (part nhỏ nhất) để web hiện trích đoạn nhanh
+function docGet_(id, peek) {
   var row = docsReadOne_('Docs', id);
   if (!row) throw new Error('Không thấy tài liệu');
   var parts = docsChunksOf_(id).filter(function (c) { return c.deleted !== 'TRUE'; })
     .sort(function (a, b) { return Number(a.part) - Number(b.part); })
     .map(function (c) { return String(c.content == null ? '' : c.content); });
+  if (peek) parts = parts.slice(0, 1);
   var out = docPublic_(row);
   out.content = docsJoin_(parts);
   return out;
