@@ -111,9 +111,14 @@ LP.mockSeed = function () {
   step('t-quy4', 1, 'Gom số liệu 3 tháng', { do_date: '2026-11-24', duration_min: 90, status: 'done', done_at: '2026-11-24 16:10' });
   step('t-quy4', 2, 'Làm bảng so sánh', { do_date: '2026-12-01', duration_min: 90 });
   step('t-quy4', 3, 'Soạn slide', { do_date: '2026-12-01', duration_min: 60 });
-  task('t-email', 'Trả lời email đối tác', 'adhoc', { requester: 'Phòng Đối tác', due_date: '2026-11-25', do_date: '2026-11-24', importance: 2, duration_min: 20 });
-  task('t-baohiem', 'Gia hạn bảo hiểm xe', 'canhan', { due_date: '2026-12-03', do_date: '2026-11-28', importance: 1, duration_min: 30 });
-  task('t-kham', 'Đặt lịch khám sức khỏe', 'canhan', { due_date: '2026-11-26', do_date: '2026-11-25', importance: 2, duration_min: 20 });
+  task('t-email', 'Trả lời email đối tác', 'adhoc', { requester: 'Phòng Đối tác', due_date: '2026-11-24', do_date: '2026-11-24', importance: 2, duration_min: 20 });
+  task('t-baohiem', 'Gia hạn bảo hiểm xe', 'canhan', { due_date: '2026-11-28', do_date: '2026-11-28', importance: 1, duration_min: 30 });
+  task('t-kham', 'Đặt lịch khám sức khỏe', 'canhan', { due_date: '2026-11-25', do_date: '2026-11-25', importance: 2, duration_min: 20 });
+  // Việc nhiều ngày (do_date → due_date): 4 ngày, dài qua 2 tuần, Personal 2 ngày, đã xong sớm
+  task('t-md-baocao', 'Báo cáo quý 4 tổng hợp', 'adhoc', { requester: 'Giám đốc', due_date: '2026-12-01', do_date: '2026-11-26', importance: 2, duration_min: 240 });
+  task('t-md-dean', 'Đề án chuyển đổi số', 'adhoc', { requester: 'TBP Sales', due_date: '2026-12-04', do_date: '2026-11-27', importance: 3, duration_min: 600 });
+  task('t-md-donnha', 'Dọn nhà cuối năm', 'canhan', { due_date: '2026-11-30', do_date: '2026-11-29', importance: 1, duration_min: 180 });
+  task('t-md-xong', 'Soạn đề cương khóa học', 'adhoc', { due_date: '2026-12-01', do_date: '2026-11-27', importance: 1, duration_min: 180, status: 'done', done_at: '2026-11-28 10:00' });
   // Việc đã xong trong 60 ngày qua (cho Tổng kết)
   var doneTitles = [
     ['Báo cáo tuần 39', 'adhoc', 3], ['Đối chiếu hóa đơn', 'adhoc', 1], ['Số liệu khuyến mãi tháng 10', 'adhoc', 2], ['Làm dashboard doanh số', 'adhoc', 3],

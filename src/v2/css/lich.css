@@ -222,3 +222,63 @@
 .lhead{padding-bottom:6px}
 .lallday{padding:4px 2px}
 .lgrid+.lday-un{margin-top:8px}
+
+
+/* ---- Việc nhiều ngày và Daily: dải timeline ---- */
+.lmonth{display:block}
+.mheads{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.mweek{--bh:22px;--top:38px;position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.mweek .mtop{min-height:28px;margin-bottom:calc((var(--lanes) + 1) * (var(--bh) + 2px) + var(--more) * 18px)}
+.mbands{position:absolute;left:0;right:0;top:var(--top);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:6px;row-gap:2px;grid-auto-rows:var(--bh);pointer-events:none}
+.mbands>*{pointer-events:auto}
+.mdaily,.mband{display:flex;align-items:center;gap:4px;min-width:0;height:var(--bh);margin:0 4px;padding:0 8px;border:1px solid transparent;border-radius:7px;font-family:inherit;font-size:11px;font-weight:700;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;text-align:left}
+.mdaily{justify-content:flex-start}
+.mdaily.is-ok{background:#eaf6e6;color:#2f7a3a}
+.mdaily.is-miss{background:#fdeaea;color:#b3261e}
+.mdaily.is-now{background:#ffe3ec;color:#7a1c43;font-weight:800}
+.mdaily.is-soon{background:var(--plain-bg);color:var(--muted)}
+.mband{position:relative;margin:0 4px}
+.mband.adhoc{background:#ffd5e2;border-color:#f2a7c2;color:#7a1c43}
+.mband.canhan{background:#e7e1fb;border-color:#c8bdf1;color:#4a3c8a}
+.mband-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mband-due{flex:none;width:8px;height:8px;border-radius:50%;background:#e24b4a}
+.mband-arrow{flex:none;font-weight:800}
+.mband.cont-next{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0}
+.mband.cont-prev{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:0;border-left:2px dashed currentColor}
+.mband.is-done{opacity:.55}
+.mband.is-done .mband-t{text-decoration:line-through}
+.mband:hover,.mdaily:hover{filter:brightness(.97)}
+.mband:focus-visible,.mdaily:focus-visible,.mband-more:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.mband-more{align-self:start;margin:0 4px;padding:0 6px;border:0;background:transparent;font:inherit;font-size:11px;font-weight:800;color:var(--q1);text-align:left;cursor:pointer}
+span.mband-more{pointer-events:none}
+.mkey{display:inline-block;width:18px;height:10px;border-radius:5px;vertical-align:middle;border:1px solid transparent}
+.mkey.adhoc{background:#ffd5e2;border-color:#f2a7c2}
+.mkey.canhan{background:#e7e1fb;border-color:#c8bdf1}
+@media (max-width:767px){
+  .mheads,.mweek{gap:3px}
+  .mweek{--bh:9px;--top:30px}
+  .mweek .mtop{min-height:22px}
+  .mdaily,.mband{margin:0 2px;padding:0;font-size:0;border-radius:4px}
+  .mband-due{width:5px;height:5px;margin:0 2px 0 auto}
+  .mband-t,.mband-arrow{display:none}
+  .mband-more{font-size:10px;padding:0}
+}
+/* Dải ở Lịch tuần */
+.lg-md{grid-column:2/9;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:6px;row-gap:2px;--bh:19px;align-content:center;min-height:21px;padding:1px 0}
+.lg-md .mband,.lg-md .mdaily{border-radius:6px}
+.lg-md-label,.lg-dl-label{align-self:center}
+.mband-empty{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.lg-dl .mdaily{margin:0 2px}
+/* Ô nổi Daily */
+.dpop{position:fixed;z-index:60;width:260px;max-width:calc(100vw - 16px);padding:10px 12px;border:2px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);color:var(--text)}
+.dpop-h{font-weight:800;font-size:13px;margin-bottom:6px}
+.dpop-list{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:4px}
+.dpop-list li{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.dpop-list li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-sq{flex:none;display:grid;place-items:center;width:16px;height:16px;border-radius:5px;border:2px solid var(--line);background:var(--surface)}
+.dp-sq .icon{width:12px;height:12px;stroke-width:4;color:#fff}
+.dp-sq.is-done{background:var(--ok);border-color:var(--ok)}
+.dp-sq.is-miss{border-color:#b3261e}
+.dp-sq.is-skip,.dp-sq.is-carry{border-style:dashed;border-color:var(--muted)}
+.dpop-more{font-size:12px;color:var(--muted);margin-bottom:6px}
+.dpop-go{display:block;width:100%;padding:6px 0 0;border:0;border-top:1px dashed var(--line);background:transparent;font:inherit;font-size:13px;font-weight:800;color:var(--accent-deep);text-align:left;cursor:pointer}

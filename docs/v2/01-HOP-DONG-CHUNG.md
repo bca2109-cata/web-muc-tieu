@@ -98,6 +98,16 @@ Mọi màn (Agenda, Lịch, Tổng kết, Mục tiêu) phải ra **cùng một c
 
 Ngoài ra: Tổng kết chỉ tính các ngày **đã qua** (hôm nay không tính); việc `cancelled` không được đếm ở bất kỳ đâu.
 
+## 5c. Việc nhiều ngày (cuối tháng 11, người dùng yêu cầu)
+Không đổi Sheet, không thêm cột: chỉ dùng `do_date` và `due_date` có sẵn. Mọi màn dùng chung `LP.logic.tasks` (`span`, `isMulti`, `spans`, `tasksFor`, `capacity`, `leftoverTasks`, `countUnits`).
+1. **Định nghĩa:** việc Ad-hoc hoặc Personal, chưa hủy, có cả `do_date` và `due_date` với `due_date > do_date` là **việc nhiều ngày**. Khoảng làm việc chạy từ `do_date` tới `due_date`. Ad-hoc chỉ đếm **ngày làm việc** (`LP.date.isWorkday`, bỏ ngày nghỉ); Personal đếm mọi ngày. `span(task)` trả `{ start, end, days, total, index(d) }`; khoảng ít hơn 2 ngày hợp lệ thì không phải việc nhiều ngày.
+2. **Hiện ở ngày nào:** chưa xong thì hiện ở **mọi ngày hợp lệ** trong khoảng (kể cả ngày tương lai khi xem trước), không hiện trước `do_date`. Đã xong thì hiện từ ngày đầu tới **ngày xong** (`done_at`), sau đó không hiện nữa. Bước con có `do_date` riêng giữ cách cũ; các bước không có ngày đi theo khoảng.
+3. **Quỹ giờ:** `duration_min` chia đều theo ngày hợp lệ, làm tròn phút, phần dư dồn vào ngày cuối. Sau ngày xong không tính nữa, quỹ giờ được trả lại. Bỏ tick thì trở lại như cũ.
+4. **Tồn:** trong khoảng làm việc thì **không** phải việc tồn. Quá `due_date` mà chưa xong thì thành tồn với `fromDate = due_date`, nhãn "chưa xong từ <ngày hạn>", độ khẩn `rat-khan`. Soát, Tồn tổng và dòng "N mục tồn chưa xử lý" dùng chung nguồn này.
+5. **Tỷ lệ hoàn thành:** việc nhiều ngày chỉ tính **một lần**, vào ngày xong (nếu xong) hoặc ngày hạn (nếu chưa). Các ngày còn lại trong khoảng không vào tử số lẫn mẫu số (`countUnits(d)`).
+6. **Giao diện:** Agenda hiện chip "Ngày k/n", hàng chấm tiến độ (chỉ khi tối đa 7 ngày) và chip giấy vàng "hạn dd/mm" (đúng ngày hạn: "Hôm nay là hạn"). Lịch tháng và Lịch tuần vẽ thành **dải** liền từ ô bắt đầu tới ô hạn, tối đa 4 làn mỗi tuần (thừa: "+N việc"), nối sang tuần sau bằng mũi tên "→" và đầu đứt nét. Dải Daily mỗi ngày: quá khứ "Daily ✓ n/n" hoặc "Daily ! x/n", hôm nay "Daily x/n ▾", tương lai "Daily · n mục"; bấm mở ô nổi xem từng mục (chỉ xem). Việc nhiều ngày không vẽ lặp trong lưới giờ.
+7. **Lưu ý khi nhập việc:** vì định nghĩa chỉ dựa vào hai ngày, việc đặt ngày làm sớm hơn hạn dù chỉ một ngày cũng thành việc nhiều ngày. Cần ngưỡng tối thiểu (ví dụ từ 3 ngày) thì đổi điều kiện `days.length < 2` trong `span()` (một chỗ duy nhất).
+
 ## 6. Quy ước giao diện
 Theo `docs/v2/02-THIET-KE.md` (giữ phong cách web cũ). Phải dùng biến trong `tokens.css`, **không viết thẳng mã màu**. Không emoji. Chữ tiếng Việt.
 

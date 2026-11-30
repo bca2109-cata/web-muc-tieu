@@ -33,6 +33,7 @@ LP.soat = (function () {
     });
     LP.logic.tasks.tasksFor(date).forEach(function (x) {
       if (x.done) return;
+      if (x.multi && x.multi.k < x.multi.n) return;   // việc nhiều ngày còn ngày sau: chưa cần quyết định hôm nay
       tasks.push({
         kind: 'task', key: 't|' + x.task.id + '|' + (x.step ? x.step.id : ''), taskId: x.task.id, stepId: x.step ? x.step.id : '',
         title: x.title, parent: x.step ? x.task.title : '', tk: x.task.kind,

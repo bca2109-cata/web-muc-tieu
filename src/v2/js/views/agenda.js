@@ -481,7 +481,7 @@ LP.agenda = (function () {
     // Vòng đếm luồng hôm nay: hạng mục cố định + mục đã quyết làm hôm nay (T+1, mang sang) + việc. Không đếm mục sót chưa quyết.
     // Hạng mục Bỏ qua không tính vào mẫu số (cùng quy tắc với Tổng kết: done / (tổng − bỏ qua))
     cards.forEach(function (c) { done += c.done; total += c.total - c.own.filter(function (m) { return m.status === 'skipped'; }).length; });
-    tasks.forEach(function (x) { total++; if (x.done) done++; });
+    tasks.forEach(function (x) { if (x.multi && !x.counted) return; total++; if (x.done) done++; });   // việc nhiều ngày chỉ đếm 1 lần
     var cap = T.capacity(st.date), ev = cap.evening;
     var facts = (total ? '' : '<p class="ag-empty">Chưa có việc nào để hoàn thành.</p>');
     function quota(name, q, note) {
@@ -626,13 +626,24 @@ LP.agenda = (function () {
     if (p.hasSteps) parts.push('bước ' + p.done + '/' + p.total);
     return parts.join(' · ');
   }
+  // Việc nhiều ngày: chip "Ngày k/n", dãy chấm tiến độ (tối đa 7 ngày), chip giấy vàng "hạn dd/mm". Đúng ngày hạn: chip đỏ
+  function multiChips(x) {
+    var m = x.multi; if (!m) return '';
+    var sp = T.span(x.task), today = D.today(), isDue = st.date === m.end || (sp && st.date === sp.days[sp.days.length - 1] && m.k === m.n);
+    var dots = '';
+    if (sp && sp.total <= 7) dots = '<span class="ag-md-dots" aria-hidden="true">' + sp.days.map(function (dd) {
+      return '<i class="' + (dd < today ? 'is-past' : dd === today ? 'is-now' : 'is-next') + (dd === st.date ? ' is-view' : '') + '"></i>';
+    }).join('') + '</span>';
+    var chip = isDue ? '<span class="ag-md-chip is-due">' + (st.date === today ? 'Hôm nay là hạn' : 'Ngày hạn') + '</span>' : '<span class="ag-md-chip">Ngày <b class="num">' + m.k + '/' + m.n + '</b></span>';
+    return '<span class="ag-md">' + chip + dots + '<span class="ag-md-due">hạn <b class="num">' + esc(D.fmt(m.end)) + '</b></span></span>';
+  }
   function tonFlag(t) { return t.carried_from && t.carried_from < st.date ? pill('Tồn từ ' + D.fmt(t.carried_from), 'note') : ''; }
   function taskRow(x) {
     var t = x.task, s = timeState(x.time, x.done), id = t.id, sid = x.step ? x.step.id : '', refs = taskRefs(t, x.step);
     var attrs = 'data-task="' + esc(id) + '" data-step="' + esc(sid) + '"';
     return '<li class="ag-item' + (x.done ? ' is-done' : '') + stateCls(s) + '" data-refs="' + refsAttr(refs) + '">' + tickBtn('tick-task', attrs, x.done, x.title, 't|' + id + '|' + sid) +
       (x.time ? '<span class="ag-time num">' + esc(x.time) + '</span>' : '') +
-      '<div class="ag-main"><div class="ag-title">' + rowTitle(tam_cute(x.title), x.title, refs) + '</div><div class="ag-sub">' + esc(taskInfoSub(x)) + '</div></div>' +
+      '<div class="ag-main"><div class="ag-title">' + rowTitle(tam_cute(x.title), x.title, refs) + multiChips(x) + '</div><div class="ag-sub">' + esc(taskInfoSub(x)) + '</div></div>' +
       '<div class="ag-aside">' + tonFlag(t) + statePill(s) + LP.ui.importance(t.importance) + LP.ui.urgency(T.urgency(t, st.date)) +
       (readOnly() ? '' : '<button type="button" class="icon-btn ag-more" data-act="more" ' + attrs + ' aria-label="Thêm tùy chọn: ' + esc(x.title) + '">' + MORE + '</button>') + '</div>' + notesFrame(refs) + '</li>';
   }
@@ -728,7 +739,7 @@ LP.agenda = (function () {
       var t = x.task, sid = x.step ? x.step.id : '', attrs = 'data-task="' + esc(t.id) + '" data-step="' + esc(sid) + '"';
       var row = {
         t: D.timeToMin(x.time), time: x.time || '', done: x.done, state: timeState(x.time, x.done), title: x.title,
-        flag: tonFlag(t), sub: x.step ? (t.kind === 'canhan' ? 'Personal: ' : 'Ad-hoc: ') + t.title : (t.requester ? 'Người đặt: ' + t.requester : ''),
+        flag: tonFlag(t) + multiChips(x), sub: x.step ? (t.kind === 'canhan' ? 'Personal: ' : 'Ad-hoc: ') + t.title : (t.requester ? 'Người đặt: ' + t.requester : ''),
         refs: taskRefs(t, x.step),
         belong: t.kind === 'canhan' ? 'Personal' : 'Ad-hoc', hearts: LP.ui.importance(t.importance), urg: LP.ui.urgency(T.urgency(t, st.date)),
         due: t.due_date ? 'Hạn ' + D.fmt(t.due_date) + (t.due_time ? ' ' + t.due_time : '') : '',
@@ -778,7 +789,7 @@ LP.agenda = (function () {
     (function () {   // số liệu cho lời chào (cùng cách đếm với vòng Hoàn thành)
       var dn = 0, tt = 0;
       cards.forEach(function (c) { dn += c.done; tt += c.total - c.own.filter(function (m) { return m.status === 'skipped'; }).length; });
-      tasks.forEach(function (x) { tt++; if (x.done) dn++; });
+      tasks.forEach(function (x) { if (x.multi && !x.counted) return; tt++; if (x.done) dn++; });
       st.tot = tt; st.left = tt - dn;
     })();
     st.el.innerHTML = '<div class="ag">' + headHtml(pendingLine()) + chartsHtml(cards, tasks) + stickiesHtml() + switchHtml() +

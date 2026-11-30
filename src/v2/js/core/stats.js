@@ -22,9 +22,10 @@ LP.stats = (function () {
   function upTo(to) { var t = D.add(D.today(), -1); return to < t ? to : t; } // chỉ tính ngày đã qua
 
   // Việc Ad-hoc + Personal có ngày làm trong ngày d, cùng cách đếm với vòng "Hoàn thành hôm nay" ở Agenda: mỗi mục (việc hoặc bước) tính 1
+  // Việc nhiều ngày chỉ đếm 1 lần: vào ngày xong (nếu đã xong) hoặc ngày hạn (nếu chưa)
   function taskCounts(d) {
     var o = { done: 0, total: 0 };
-    LP.logic.tasks.tasksFor(d).forEach(function (x) { o.total++; if (x.done) o.done++; });
+    LP.logic.tasks.countUnits(d).forEach(function (x) { o.total++; if (x.done) o.done++; });
     return o;
   }
 

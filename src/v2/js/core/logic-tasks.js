@@ -40,24 +40,73 @@ LP.logic.tasks = (function () {
     return d;
   }
 
+  /* ---------- Việc nhiều ngày ----------
+     Việc Ad-hoc / Personal chưa hủy có do_date và due_date, due_date > do_date. Khoảng = do_date → due_date.
+     Ad-hoc chỉ tính ngày làm việc (bỏ Chủ nhật, ngày nghỉ); Personal tính mọi ngày. Dưới 2 ngày hợp lệ thì coi như việc thường. */
+  function span(t) {
+    if (!t || t.status === 'cancelled' || !t.do_date || !t.due_date || t.due_date <= t.do_date) return null;
+    var all = t.kind === 'canhan', days = D.range(t.do_date, t.due_date).filter(function (d) { return all || D.isWorkday(d); });
+    if (days.length < 2) return null;
+    return { start: t.do_date, end: t.due_date, days: days, total: days.length, personal: all,
+      index: function (d) { return days.indexOf(d) + 1; } };
+  }
+  function isMulti(t) { return !!span(t); }
+  function doneDay(row) { return row && row.status === 'done' ? String(row.done_at || '').slice(0, 10) : ''; }
+  // Các phần của việc nhiều ngày đi theo khoảng: cả việc (khi chưa chia bước ngày riêng và không có bước ngày) hoặc từng bước không có ngày riêng.
+  // Mỗi phần: { step, row, done, countDay }. countDay = ngày tính vào tỷ lệ hoàn thành: ngày xong nếu đã xong, ngày hạn nếu chưa.
+  function spanParts(t, sp) {
+    var steps = stepsOf(t.id), dated = steps.some(function (x) { return x.do_date; });
+    var rows = dated ? steps.filter(function (x) { return !x.do_date; }).map(function (x) { return { step: x, row: x }; }) : [{ step: null, row: t }];
+    return rows.map(function (p) {
+      var done = p.row.status === 'done', dd = doneDay(p.row);
+      p.done = done;
+      p.doneDay = done ? (dd && dd >= sp.start ? dd : sp.start) : '';
+      p.countDay = done ? p.doneDay : sp.end;
+      return p;
+    });
+  }
+  // Thời lượng của phần ở ngày thứ k trong n ngày: chia đều, làm tròn phút, phần dư dồn vào ngày cuối
+  function shareOf(total, k, n) {
+    var m = Math.round(num(total)), base = Math.floor(m / n);
+    return k === n ? m - base * (n - 1) : base;
+  }
+  // Việc nhiều ngày giao với [from, to]: [{ task, span, done, doneDay }] (kể cả đã xong, để Lịch vẽ mờ). Không gồm việc đã hủy.
+  function spans(from, to) {
+    var out = [];
+    S().tasks.forEach(function (t) {
+      var sp = span(t); if (!sp || sp.end < from || sp.start > to) return;
+      out.push({ task: t, span: sp, done: t.status === 'done', doneDay: t.status === 'done' ? (doneDay(t) || sp.start) : '' });
+    });
+    return out;
+  }
+
   // Việc ở ngày d: việc có ngày làm = d (không có bước), cộng các bước có ngày làm = d. Gồm cả đã xong.
+  // Việc nhiều ngày chưa xong hiện ở mọi ngày hợp lệ trong khoảng; đã xong thì hiện từ ngày đầu tới ngày xong.
+  // Mục nhiều ngày có thêm: multi { k, n, start, end }, counted (true ở đúng ngày được tính vào tỷ lệ hoàn thành).
   function tasksFor(d) {
     var out = [];
     S().tasks.forEach(function (t) {
       if (t.status === 'cancelled') return;
-      var steps = stepsOf(t.id);
+      var steps = stepsOf(t.id), sp = span(t);
       var dated = steps.filter(function (s) { return s.do_date; });
-      if (dated.length) {
-        dated.forEach(function (s) {
-          if (s.do_date === d) out.push({ task: t, step: s, title: s.title, duration: num(s.duration_min), time: s.do_time || '', done: s.status === 'done' });
-        });
-        // Bước không có ngày riêng đi theo ngày làm của việc
-        if (t.do_date === d) steps.filter(function (s) { return !s.do_date; }).forEach(function (s) {
-          out.push({ task: t, step: s, title: s.title, duration: num(s.duration_min), time: s.do_time || '', done: s.status === 'done' });
-        });
-      } else if (t.do_date === d) {
-        out.push({ task: t, step: null, title: t.title, duration: num(t.duration_min), time: t.do_time || '', done: t.status === 'done' });
+      function entry(step, extra) {
+        var r = step || t;
+        return Object.assign({ task: t, step: step, title: r.title, duration: num(r.duration_min), time: r.do_time || '', done: r.status === 'done' }, extra || {});
       }
+      function spanEntries() {
+        var k = sp.index(d); if (!k) return;
+        spanParts(t, sp).forEach(function (p) {
+          if (p.done && d > p.doneDay) return;
+          out.push(entry(p.step, { duration: shareOf(p.row.duration_min, k, sp.total), time: p.step ? p.step.do_time || '' : '', multi: { k: k, n: sp.total, start: sp.start, end: sp.end }, counted: d === p.countDay }));
+        });
+      }
+      if (dated.length) {
+        dated.forEach(function (s) { if (s.do_date === d) out.push(entry(s)); });
+        // Bước không có ngày riêng đi theo ngày làm của việc, hoặc theo khoảng nếu là việc nhiều ngày
+        if (sp) spanEntries();
+        else if (t.do_date === d) steps.filter(function (s) { return !s.do_date; }).forEach(function (s) { out.push(entry(s)); });
+      } else if (sp) spanEntries();
+      else if (t.do_date === d) out.push(entry(null));
     });
     return out;
   }
@@ -79,12 +128,19 @@ LP.logic.tasks = (function () {
     return { date: d, work: work, evening: eve, interruptionMin: interrupt, usedTotal: work.used + eve.used };
   }
 
-  // Việc tồn: việc chưa xong mà ngày làm (còn lại sớm nhất) đã qua trước ngày d
+  // Việc tồn: việc chưa xong mà ngày làm (còn lại sớm nhất) đã qua trước ngày d.
+  // Việc nhiều ngày chưa tới hạn thì không tồn: phần đi theo khoảng chỉ tồn khi ngày d đã qua ngày hạn (tồn từ ngày hạn).
   function leftoverTasks(d) {
     var out = [];
     S().tasks.forEach(function (t) {
       if (t.status === 'done' || t.status === 'cancelled') return;
-      var f = nextDo(t);
+      var sp = span(t), f;
+      if (sp) {
+        var steps = stepsOf(t.id), cands = [];
+        steps.forEach(function (s) { if (s.status !== 'done' && s.do_date) cands.push(s.do_date); });
+        if (spanParts(t, sp).some(function (p) { return !p.done; })) cands.push(sp.end);
+        f = cands.sort()[0];
+      } else f = nextDo(t);
       if (!f || f >= d) return;
       out.push({
         kind: 'task', source: 'task', taskId: t.id, title: t.title, fromDate: f,
@@ -92,6 +148,17 @@ LP.logic.tasks = (function () {
       });
     });
     return out.sort(function (a, b) { return a.fromDate < b.fromDate ? -1 : 1; });
+  }
+
+  // Các mục tính vào tỷ lệ hoàn thành của ngày d: mục thường theo ngày làm; việc nhiều ngày chỉ một lần, vào ngày xong hoặc ngày hạn
+  function countUnits(d) {
+    var out = [];
+    tasksFor(d).forEach(function (x) { if (!x.multi) out.push({ task: x.task, step: x.step, done: x.done }); });
+    S().tasks.forEach(function (t) {
+      var sp = span(t); if (!sp) return;
+      spanParts(t, sp).forEach(function (p) { if (p.countDay === d) out.push({ task: t, step: p.step, done: p.done }); });
+    });
+    return out;
   }
 
   // Hủy việc: việc không còn cần làm (khác "xong"). status 'cancelled'. Bỏ hủy thì về 'todo'.
@@ -140,7 +207,7 @@ LP.logic.tasks = (function () {
   }
 
   return {
-    moveDoDate: moveDoDate, urgency: urgency, capacity: capacity, suggestDoDate: suggestDoDate, tasksFor: tasksFor, stepsOf: stepsOf,
+    span: span, isMulti: isMulti, spans: spans, countUnits: countUnits, moveDoDate: moveDoDate, urgency: urgency, capacity: capacity, suggestDoDate: suggestDoDate, tasksFor: tasksFor, stepsOf: stepsOf,
     nextDo: nextDo, leftoverTasks: leftoverTasks, progress: progress, setDone: setDone, setCancelled: setCancelled, toggleStep: toggleStep
   };
 })();

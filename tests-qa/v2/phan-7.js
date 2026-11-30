@@ -59,7 +59,7 @@ module.exports = async function (h) {
     A.strictEqual(await page.locator('#qa-title').inputValue(), await page.evaluate(() => LP.store.find('Tasks', 't-bcnguon').title));
     await page.keyboard.press('Escape');
     await page.locator('[data-view="thang"]').click();
-    await page.locator('.mcell[data-cell="2026-11-27"]').click();
+    await page.locator('.mcell[data-cell="2026-11-27"] .mtop').click();
     await page.waitForSelector('.modal');
     A.ok(await page.locator('.li-day-row').count() >= 1, 'ô nổi phải liệt kê việc');
     await page.locator('.li-day-row').first().click();
@@ -174,7 +174,7 @@ module.exports = async function (h) {
   });
 
   await h.test('13. Trạng thái trống có nút hành động tại chỗ', async () => {
-    const page = await h.open({ w: 1280, hash: '#/agenda?date=2026-11-29' });
+    const page = await h.open({ w: 1280, hash: '#/agenda?date=2026-12-06' });
     A.ok(await page.locator('[data-act="add"][data-kind="adhoc"]').count() === 1 && await page.locator('[data-act="add"][data-kind="canhan"]').count() === 1, 'thiếu nút thêm Ad-hoc / Personal');
     A.strictEqual(await page.locator('a[href="#/mau?id=new"]').count() >= 1, true, 'thiếu nút Tạo Daily');
     await page.locator('[data-act="add"][data-kind="canhan"]').click();
@@ -190,7 +190,7 @@ module.exports = async function (h) {
 
   /* ---------- Agenda ---------- */
   await h.test('14-18. Agenda: khối trống một dòng, vòng 0 việc, ngày nghỉ, hai cột Checklist không lệch', async () => {
-    const page = await h.open({ w: 1280, hash: '#/agenda?date=2026-11-29' });
+    const page = await h.open({ w: 1280, hash: '#/agenda?date=2026-12-06' });
     const blk = await page.locator('[aria-label="Tiến độ theo khối"]').innerText();
     A.ok(/Chưa có khối nào/.test(blk) && /Tạo Daily/.test(blk), blk);
     A.ok(await page.locator('[aria-label="Tiến độ theo khối"]').evaluate(e => e.getBoundingClientRect().height) < 110, 'khung khối phải thấp');
@@ -223,7 +223,9 @@ module.exports = async function (h) {
     A.strictEqual(await page.locator('.lcol[data-date="2026-11-27"] .ldue-blk').count(), 1, 'giờ hạn 17:29 phải nằm trong khung giờ');
     A.strictEqual(await page.locator('.lallday[data-date="2026-11-27"] .ldue-blk').count(), 0, 'không nằm ở Cả ngày');
     await page.evaluate(() => { const t = LP.store.find('Tasks', 't-bcnguon'); LP.store.upsert('Tasks', Object.assign({}, t, { due_time: '' })); });
-    A.strictEqual(await page.locator('.lallday[data-date="2026-11-27"] .ldue-blk').count(), 1, 'hạn không giờ nằm ở Cả ngày');
+    // t-bcnguon là việc nhiều ngày (26→27/11): hạn không giờ đã nằm ở chấm đỏ cuối dải "Nhiều ngày", không lặp ở Cả ngày
+    A.strictEqual(await page.locator('.lallday[data-date="2026-11-27"] .ldue-blk').count(), 0, 'hạn của việc nhiều ngày không lặp ở Cả ngày');
+    A.ok(await page.locator('.lg-md .mband[data-task="t-bcnguon"] .mband-due').count() === 1, 'dải Nhiều ngày phải có chấm hạn');
   });
 
   await h.test('22-24. Lịch tháng: ô ghi tên việc, ngày tháng khác mờ 40%, lọc Quan trọng giữ ở Tuần và Tháng', async () => {

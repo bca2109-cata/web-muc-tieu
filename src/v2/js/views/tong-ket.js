@@ -300,7 +300,7 @@ LP.tongKet = (function () {
       LP.logic.routines.runsFor(c.from).forEach(function (run) {
         run.items.forEach(function (m) { rows.push([m.item.title, m.routine.name, STATUS[m.status] || ['Bỏ sót', 'missed']]); });
       });
-      LP.logic.tasks.tasksFor(c.from).forEach(function (x) { rows.push([x.title, x.task.kind === 'canhan' ? 'Personal' : 'Ad-hoc', x.done ? ['Xong', 'ok'] : ['Chưa xong', 'plain']]); });
+      LP.logic.tasks.tasksFor(c.from).forEach(function (x) { if (x.multi && !x.counted) return; rows.push([x.title, x.task.kind === 'canhan' ? 'Personal' : 'Ad-hoc', x.done ? ['Xong', 'ok'] : ['Chưa xong', 'plain']]); });
       html += listHtml(rows, 'Không có mục');
     } else {
       var t = LP.stats.missedTop(c.from, c.to, 8);

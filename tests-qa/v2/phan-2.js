@@ -4,7 +4,7 @@ module.exports = async function (h) {
   const WEEK = '#/lich?view=tuan&date=2026-11-25';
   const MONTH = '#/lich?view=thang&date=2026-11-25';
   const col = (page, d) => page.locator('.lcol[data-date="' + d + '"]');
-  const setTimes = (page, list) => page.evaluate(l => l.forEach(([id, d, t, m, sid]) => { const tk = LP.store.find('Tasks', id); if (sid) { const st = LP.store.find('TaskSteps', sid); LP.store.upsert('TaskSteps', Object.assign({}, st, { do_date: d, do_time: t, duration_min: m })); } else LP.store.upsert('Tasks', Object.assign({}, tk, { do_date: d, do_time: t, duration_min: m })); }), list);
+  const setTimes = (page, list) => page.evaluate(l => l.forEach(([id, d, t, m, sid]) => { const tk = LP.store.find('Tasks', id); if (sid) { const st = LP.store.find('TaskSteps', sid); LP.store.upsert('TaskSteps', Object.assign({}, st, { do_date: d, do_time: t, duration_min: m })); } else LP.store.upsert('Tasks', Object.assign({}, tk, { do_date: d, do_time: t, duration_min: m, due_date: tk.due_date > d ? d : tk.due_date })); }), list);
   // Kéo bằng chuột thật. dst có thể là locator; off = vị trí trong dst (mặc định giữa)
   const drag = async (page, src, dst, off) => {
     const a = await page.locator(src).first().boundingBox(), b = await dst.boundingBox();
@@ -13,6 +13,8 @@ module.exports = async function (h) {
     await page.mouse.move(a.x + 30, a.y + 40, { steps: 4 }); await page.mouse.move(ex, ey, { steps: 8 });
     await page.mouse.move(ex + 1, ey + 1); await page.mouse.up(); await page.waitForTimeout(150);
   };
+  // Việc có hạn sau ngày làm là việc nhiều ngày (vẽ thành dải, không có thẻ kéo): bỏ hạn để thử kéo thẻ một ngày
+  const solo = (page, id) => page.evaluate(i => { const t = LP.store.find('Tasks', i); LP.store.upsert('Tasks', Object.assign({}, t, { due_date: '' })); }, id);
   const doDate = (page, id) => page.evaluate(i => LP.store.find('Tasks', i).do_date, id);
 
   await h.test('1. Tuần 23–29/11: cột T6 có mốc "Hạn 15:00 · tên việc"', async () => {
@@ -29,6 +31,7 @@ module.exports = async function (h) {
   await h.test('2. Kéo thẻ T4 sang T5: do_date đổi, Agenda T5 có việc, quỹ hai cột cập nhật', async () => {
     const page = await h.open({ w: 1280, h: 1600, hash: WEEK });
     const q = async d => page.evaluate(x => { const c = LP.logic.tasks.capacity(x); return c.evening.used; }, d);
+    await solo(page, 't-kham');
     const [b4, b5] = [await q('2026-11-25'), await q('2026-11-26')];
     await drag(page, '.lblk[data-task="t-kham"]', col(page, '2026-11-26'));
     await page.waitForTimeout(150);
@@ -45,10 +48,10 @@ module.exports = async function (h) {
 
   await h.test('3. Thả sau hạn chót thì hỏi xác nhận; ngày đã qua không nhận thả', async () => {
     const page = await h.open({ w: 1280, h: 1600, hash: WEEK });
-    // t-kham hạn 26/11: thả vào T6 27/11 là trễ 1 ngày
+    // t-kham hạn 25/11: thả vào T6 27/11 là trễ 2 ngày
     await drag(page, '.lblk[data-task="t-kham"]', col(page, '2026-11-27'));
     await page.waitForSelector('.modal');
-    A.ok((await page.locator('.modal').innerText()).includes('trễ hạn 1 ngày'), 'thiếu câu xác nhận');
+    A.ok((await page.locator('.modal').innerText()).includes('trễ hạn 2 ngày'), 'thiếu câu xác nhận');
     A.strictEqual(await doDate(page, 't-kham'), '2026-11-25', 'đổi ngày trước khi xác nhận');
     await page.locator('.modal [data-ans="0"]').click();
     A.strictEqual(await doDate(page, 't-kham'), '2026-11-25');
@@ -65,6 +68,7 @@ module.exports = async function (h) {
 
   await h.test('3b. Menu ⋯ "Chuyển sang ngày…" đổi được ngày (dùng cho bàn phím, điện thoại)', async () => {
     const page = await h.open({ w: 390, hash: WEEK });
+    await solo(page, 't-baohiem');
     await page.locator('.lcard[data-task="t-baohiem"] [data-more]').click();
     await page.locator('[data-pick]').click();
     await page.fill('#lich-pick', '2026-11-29');
@@ -111,6 +115,7 @@ module.exports = async function (h) {
 
   await h.test('G3. Thả vào ô giờ đặt luôn ngày và giờ; thả vào Cả ngày thì bỏ giờ; thả sau hạn chót vẫn hỏi', async () => {
     const page = await h.open({ w: 1280, h: 1600, hash: WEEK });
+    await solo(page, 't-kham');
     const colBox = await col(page, '2026-11-26').boundingBox();
     // 14:00 = hàng thứ 16, giữa hàng ở y = 16 * 36 + 18
     await drag(page, '.lblk[data-task="t-kham"]', col(page, '2026-11-26'), { x: 40, y: 16 * 36 + 18 });
@@ -182,7 +187,7 @@ module.exports = async function (h) {
       A.ok(await c.evaluate((e, k) => e.classList.contains(k), exp[d]), d + ' phải là ' + exp[d]);
     }
     A.ok((await page.locator('.mcell[data-cell="2026-11-30"]').innerText()).includes('Nghỉ'), 'ngày nghỉ 30/11');
-    A.ok(await page.locator('.mcell[data-cell="2026-11-27"] .mdot').count() >= 1, 'chấm hạn chót 27/11');
+    A.ok(await page.locator('.mcell[data-cell="2026-11-27"] .mdot').count() >= 1 || await page.locator('.mband-due').count() >= 1, 'chấm hạn chót');
     A.ok(await page.locator('.mbar').count() > 0, 'thanh mẫu theo khoảng ngày');
     h.noErrors(page);
   });
@@ -190,7 +195,7 @@ module.exports = async function (h) {
   await h.test('6. Bấm ô ngày đã qua mở Agenda ngày đó; ngày tới mở Tuần chứa ngày đó', async () => {
     const page = await h.open({ w: 1280, hash: MONTH });
     // Bấm ô ngày mở ô nổi liệt kê việc, không nhảy thẳng; có nút Mở Agenda và Xem tuần này
-    await page.locator('.mcell[data-cell="2026-11-18"]').click();
+    await page.locator('.mcell[data-cell="2026-11-18"] .mtop').click();
     await page.waitForSelector('.modal');
     A.ok(page.url().includes('view=thang'), 'không được nhảy khỏi lịch tháng: ' + page.url());
     await page.locator('[data-agenda-day]').click();
@@ -198,7 +203,7 @@ module.exports = async function (h) {
     A.ok(page.url().includes('#/agenda?date=2026-11-18'), page.url());
     await page.goto(page.url().split('#')[0] + '#/lich?view=thang&date=2026-11-25');
     await page.waitForSelector('.lmonth');
-    await page.locator('.mcell[data-cell="2026-12-02"]').click();
+    await page.locator('.mcell[data-cell="2026-12-02"] .mtop').click();
     await page.locator('[data-week]').click();
     await page.waitForSelector('.lgrid');
     A.ok((await page.locator('.lich-title').innerText()).includes('30/11'), 'tuần chứa 02/12');
@@ -293,7 +298,8 @@ module.exports = async function (h) {
       const blks = Array.from(g.querySelectorAll('.lblk[data-n]')).map(b => ({ n: +b.getAttribute('data-n'), w: b.offsetWidth, icon: !!b.querySelector('.lp-cute') && getComputedStyle(b.querySelector('.lp-cute')).display !== 'none', narrow: b.classList.contains('is-narrow'), title: b.getAttribute('title'), fixed: b.hasAttribute('data-fixed') }));
       return { hours: (g.clientHeight - top.offsetHeight) / (row * 2), slim: un.classList.contains('is-slim'), unH: un.getBoundingClientRect().height, unText: un.innerText.replace(/\s+/g, ' '), blks, sh: document.documentElement.scrollHeight, ih: innerHeight };
     });
-    A.ok(m.hours >= 5, 'khung lưới chỉ hiện ' + m.hours.toFixed(2) + ' giờ');
+    // Có thêm hai hàng dính trên đầu lưới (Nhiều ngày, Daily) nên ngưỡng hạ từ 5 xuống 3 giờ
+    A.ok(m.hours >= 3, 'khung lưới chỉ hiện ' + m.hours.toFixed(2) + ' giờ');
     A.ok(m.slim && m.unH <= 30 && m.unH >= 26, 'dòng Chưa có ngày không mảnh: ' + m.unH);
     A.strictEqual(m.unText, 'Chưa có ngày · Không có việc chờ xếp lịch');
     A.ok(m.sh <= m.ih + 1, 'trang cuộn dọc: ' + m.sh + ' > ' + m.ih);

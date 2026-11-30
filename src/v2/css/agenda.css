@@ -401,3 +401,16 @@
 .ag-sk-datew{flex:none;display:inline-flex}
 .ag-sk-date{width:auto;min-height:44px;padding:6px 8px;font-size:13px;font-weight:700}
 @media (max-width:430px){.ag-sk-datew{flex:1 1 100%}.ag-sk-date{width:100%}}
+
+/* Việc nhiều ngày: chip ngày k/n, chấm tiến độ, chip giấy vàng hạn */
+.ag-md{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;font-weight:700;text-decoration:none}
+.ag-item.is-done .ag-md,.ag-tl-row.is-done .ag-md{text-decoration:none}
+.ag-md-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 10px;border-radius:99px;background:#ffd5e2;color:#7a1c43;font-size:12px;font-weight:800;line-height:1.6;white-space:nowrap}
+.ag-md-chip.is-due{background:#fde1e1;color:#a52019;box-shadow:inset 0 0 0 1.5px #e24b4a}
+.ag-md-dots{display:inline-flex;align-items:center;gap:4px}
+.ag-md-dots i{display:block;width:9px;height:9px;border-radius:50%;box-sizing:border-box}
+.ag-md-dots i.is-past{background:#c2497a}
+.ag-md-dots i.is-now{background:transparent;border:2px solid #c2497a}
+.ag-md-dots i.is-next{background:#f2c3d3}
+.ag-md-dots i.is-view{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px #c2497a}
+.ag-md-due{margin-left:auto;padding:1px 8px;border-radius:4px;background:var(--butter);border:1px dashed var(--dash);color:var(--text);font-size:12px;font-weight:700;white-space:nowrap;transform:rotate(-1deg)}

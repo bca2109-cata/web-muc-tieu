@@ -4,7 +4,7 @@ var LP = window.LP || (window.LP = {});
 LP.lich = (function () {
   var D = LP.date, UI = LP.ui, esc = LP.ui.esc, num = LP.util.num;
   var KEY = 'lpv2_lich_view';
-  var st = { view: 'tuan', anchor: '', onlyImp: false, needScroll: false, el: null, off: null };
+  var st = { view: 'tuan', anchor: '', onlyImp: false, needScroll: false, el: null, off: null, pop: null };
   var month = null; // gắn bởi lich-thang.js
 
   function savedView() { try { var v = localStorage.getItem(KEY); return v === 'thang' ? 'thang' : 'tuan'; } catch (e) { return 'tuan'; } }
@@ -26,14 +26,17 @@ LP.lich = (function () {
     return LP.store.get().tasks.filter(function (t) { return t.kind === 'canhan' && t.status !== 'done' && t.status !== 'cancelled' && !t.deleted && !hasDate(t); });
   }
   function dueMarks(d) {
-    return LP.store.get().tasks.filter(function (t) { return t.due_date === d && t.status !== 'done' && t.status !== 'cancelled'; });
+    return LP.store.get().tasks.filter(function (t) { return t.due_date === d && t.status !== 'done' && t.status !== 'cancelled' && !LP.logic.tasks.isMulti(t); });
   }
   function impOk(t) { return !st.onlyImp || (num(t.importance) || 1) >= 2; }
   // Mục của một ngày cho ô nổi ở lịch tháng: hạn chót và việc có ngày làm
-  function dayItems(d) {
+  // Việc nhiều ngày đã thành dải ở lịch tháng nên mặc định không lặp ở đây; all = true thì có (dùng cho ô nổi của ngày)
+  function dayItems(d, all) {
     var out = [];
     dueMarks(d).filter(impOk).forEach(function (t) { out.push({ task: t, due: true, time: t.due_time || '', title: 'Hạn ' + (t.due_time ? t.due_time + ' · ' : '· ') + t.title }); });
-    LP.logic.tasks.tasksFor(d).filter(function (x) { return impOk(x.task); }).forEach(function (x) { out.push({ task: x.task, step: x.step, time: x.time, done: x.done, title: x.title }); });
+    LP.logic.tasks.tasksFor(d).filter(function (x) { return impOk(x.task) && (all || !x.multi); }).forEach(function (x) {
+      out.push({ task: x.task, step: x.step, time: x.time, done: x.done, title: x.multi ? 'Ngày ' + x.multi.k + '/' + x.multi.n + ' · ' + x.title : x.title });
+    });
     return out;
   }
   function editTask(id) { if (LP.quickAdd && LP.quickAdd.edit) LP.quickAdd.edit('task', id); }
@@ -133,6 +136,83 @@ LP.lich = (function () {
       '<div class="lday-cards">' + cards + (cards || dues ? '' : '<p class="muted lday-empty">Không có việc</p>') + '</div></section>';
   }
 
+  /* ---------- Dải việc nhiều ngày và dải Daily (dùng chung Tuần và Tháng) ---------- */
+  var MAXLANE = 4;
+  // Xếp các việc nhiều ngày cắt qua tuần `days` (7 ngày) vào làn: dài hơn, bắt đầu sớm hơn thì lên trên; tối đa 4 làn
+  function mdLayout(days) {
+    var a = days[0], z = days[6], items = [], lanes = [], hidden = [0, 0, 0, 0, 0, 0, 0], used = 0;
+    LP.logic.tasks.spans(a, z).filter(function (x) { return impOk(x.task); }).forEach(function (x) {
+      var sp = x.span, sd = sp.start < a ? a : sp.start, ed = sp.end > z ? z : sp.end;
+      items.push({ x: x, c0: days.indexOf(sd), c1: days.indexOf(ed), prev: sp.start < a, next: sp.end > z });
+    });
+    items.sort(function (p, q) {
+      return q.x.span.total - p.x.span.total || (p.x.span.start < q.x.span.start ? -1 : p.x.span.start > q.x.span.start ? 1 : 0) || (p.x.task.id < q.x.task.id ? -1 : 1);
+    });
+    var shown = [];
+    items.forEach(function (it) {
+      var l = 0;
+      for (; l < MAXLANE; l++) {
+        lanes[l] = lanes[l] || [];
+        if (!lanes[l].some(function (o) { return !(o.c1 < it.c0 || o.c0 > it.c1); })) break;
+      }
+      if (l >= MAXLANE) { for (var c = it.c0; c <= it.c1; c++) hidden[c]++; return; }
+      it.lane = l; lanes[l].push(it); shown.push(it); used = Math.max(used, l + 1);
+    });
+    return { items: shown, lanes: used, hidden: hidden, more: hidden.some(function (n) { return n > 0; }) };
+  }
+  // Một dải liền từ ô bắt đầu tới ô hạn trong tuần. row = hàng lưới của làn
+  function bandHtml(it, row) {
+    var t = it.x.task, sp = it.x.span, personal = t.kind === 'canhan';
+    var tip = t.title + ' · ' + D.fmt(sp.start) + ' → ' + D.fmt(sp.end) + (it.x.done ? ' · đã xong' : '');
+    return '<button type="button" class="mband ' + (personal ? 'canhan' : 'adhoc') + (it.x.done ? ' is-done' : '') + (it.prev ? ' cont-prev' : '') + (it.next ? ' cont-next' : '') +
+      '" data-task="' + esc(t.id) + '" data-band title="' + esc(tip) + '" style="grid-row:' + row + ';grid-column:' + (it.c0 + 1) + '/' + (it.c1 + 2) + '">' +
+      '<span class="mband-t">' + esc(t.title) + (it.prev ? ' · hạn ' + D.fmt(sp.end) : '') + '</span>' +
+      (it.next ? '<span class="mband-arrow" aria-hidden="true">→</span>' : '<i class="mband-due" aria-hidden="true"></i>') + '</button>';
+  }
+  function dailyInfo(d) {
+    var f = { n: 0, done: 0, items: [] };
+    LP.logic.routines.runsFor(d).forEach(function (run) { run.items.forEach(function (m) { f.n++; if (m.status === 'done') f.done++; f.items.push(m); }); });
+    return f;
+  }
+  function dailyHtml(d, col, row) {
+    var f = dailyInfo(d); if (!f.n) return '';
+    var today = D.today(), cls, txt;
+    if (d < today) { cls = f.done === f.n ? 'ok' : 'miss'; txt = 'Daily ' + (f.done === f.n ? '✓' : '!') + ' ' + f.done + '/' + f.n; }
+    else if (d === today) { cls = 'now'; txt = 'Daily ' + f.done + '/' + f.n + ' ▾'; }
+    else { cls = 'soon'; txt = 'Daily · ' + f.n + ' mục'; }
+    return '<button type="button" class="mdaily is-' + cls + '" data-daily="' + d + '" aria-haspopup="true" aria-expanded="false" style="grid-row:' + row + ';grid-column:' + col + '">' + txt + '</button>';
+  }
+  function closePop() {
+    if (!st.pop) return;
+    st.pop.el.remove(); document.removeEventListener('click', st.pop.out, true); document.removeEventListener('keydown', st.pop.key, true);
+    if (st.pop.btn) st.pop.btn.setAttribute('aria-expanded', 'false');
+    st.pop = null;
+  }
+  // Ô nổi nhỏ ngay dưới dải Daily: chỉ xem trạng thái từng mục (không tick), không đổi màn
+  function openPop(btn) {
+    if (st.pop && st.pop.btn === btn) { closePop(); return; }
+    closePop();
+    var d = btn.getAttribute('data-daily'), f = dailyInfo(d), el = document.createElement('div');
+    var rows = f.items.slice(0, 6).map(function (m) {
+      var k = m.status === 'done' ? 'done' : m.status === 'skipped' ? 'skip' : m.status === 'carried' ? 'carry' : (d < D.today() ? 'miss' : 'todo');
+      return '<li><i class="dp-sq is-' + k + '">' + (k === 'done' ? UI.icon('check', 'ic18') : '') + '</i><span>' + esc(m.item.title) + '</span></li>';
+    }).join('');
+    el.className = 'dpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Daily ' + D.fmt(d));
+    el.innerHTML = '<div class="dpop-h">Daily · ' + D.weekdayName(d) + ' ' + D.fmt(d) + ' · <b class="num">' + f.done + '/' + f.n + '</b></div><ul class="dpop-list">' + rows + '</ul>' +
+      (f.n > 6 ? '<div class="dpop-more">+' + (f.n - 6) + ' mục nữa</div>' : '') + '<button type="button" class="dpop-go" data-go>Mở Agenda ngày này →</button>';
+    document.body.appendChild(el);
+    var r = btn.getBoundingClientRect(), w = el.offsetWidth, left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    var hh = el.offsetHeight, top = r.bottom + 4;
+    if (top + hh > window.innerHeight - 8) top = Math.max(8, r.top - hh - 4);   // hết chỗ phía dưới thì mở phía trên dải
+    el.style.left = left + 'px'; el.style.top = Math.round(top) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    el.addEventListener('click', function (e) { if (e.target.closest('[data-go]')) { closePop(); LP.router.go('agenda', { date: d }); } });
+    var out = function (e) { if (!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-daily]'))) closePop(); };
+    var key = function (e) { if (e.key === 'Escape') closePop(); };
+    document.addEventListener('click', out, true); document.addEventListener('keydown', key, true);
+    st.pop = { el: el, btn: btn, out: out, key: key };
+  }
+
   /* ---------- Tuần: danh sách dọc (điện thoại) ---------- */
   function renderList() {
     var days = allDates(st.anchor), un = unscheduled();
@@ -178,13 +258,13 @@ LP.lich = (function () {
     LP.logic.routines.itemsFor(d).forEach(function (m) {
       put({ kind: 'fix', m: m, time: m.time, dur: num(m.item.est_min) });
     });
-    LP.logic.tasks.tasksFor(d).forEach(function (x) { put({ kind: 'task', x: x, time: x.time, dur: x.duration }); });
+    LP.logic.tasks.tasksFor(d).forEach(function (x) { if (!x.multi) put({ kind: 'task', x: x, time: x.time, dur: x.duration }); });
     // Mốc hạn: có giờ trong khung thì thành vạch ngang (việc đã xong vẫn vẽ, màu xám); không giờ thì ở dải Cả ngày
     LP.store.get().tasks.forEach(function (t) {
       if (t.due_date !== d || t.status === 'cancelled') return;
       var done = t.status === 'done', s = D.timeToMin(t.due_time);
       if (s != null && s >= T0 && s < T1) dues.push({ kind: 'due', t: t, start: s, done: done });
-      else if (!done) allday.push({ kind: 'due', t: t, time: t.due_time });
+      else if (!done && !LP.logic.tasks.isMulti(t)) allday.push({ kind: 'due', t: t, time: t.due_time });
     });
     dues.sort(function (a, b) { return a.start - b.start; });
     dues.forEach(function (e, i) { e.k = i && (e.start - dues[i - 1].start) / STEP * ROW < 14 ? dues[i - 1].k + 1 : 0; });
@@ -275,6 +355,13 @@ LP.lich = (function () {
     var gut = '';
     for (var m = T0; m < T1; m += 60) gut += '<span style="top:' + yOf(m) + 'px">' + D.minToTime(m) + '</span>';
     h += '<div class="lgrid" style="--row:' + ROW + 'px"><div class="lg-top"><div class="lg-corner"></div>' + days.map(headHtml).join('');
+    var lay = mdLayout(days), mdRows = Math.max(lay.lanes + (lay.more ? 1 : 0), 1);
+    h += '<div class="lg-ad-label lg-md-label">Nhiều ngày</div><div class="lg-md" data-md style="grid-template-rows:repeat(' + mdRows + ',var(--bh))">' +
+      lay.items.map(function (it) { return bandHtml(it, it.lane + 1); }).join('') +
+      (lay.more ? lay.hidden.map(function (n, i) { return n ? '<span class="mband-more" style="grid-row:' + (lay.lanes + 1) + ';grid-column:' + (i + 1) + '">+' + n + ' việc</span>' : ''; }).join('') : '') +
+      (lay.items.length || lay.more ? '' : '<span class="mband-empty">Không có việc nhiều ngày</span>') + '</div>';
+    h += '<div class="lg-ad-label lg-dl-label">Daily</div><div class="lg-md lg-dl" data-dl style="grid-template-rows:var(--bh)">' +
+      days.map(function (d, i) { return dailyHtml(d, i + 1, 1); }).join('') + '</div>';
     h += '<div class="lg-ad-label">Cả ngày</div>' + days.map(function (d, i) {
       return '<div class="lallday' + (d === today ? ' is-today' : '') + (D.isDayOff(d) || D.dow(d) === 7 ? ' is-off' : '') + '" data-date="' + d + '">' + per[i].allday.map(function (e) { return blockHtml(e, ''); }).join('') + '</div>';
     }).join('') + '</div>';
@@ -360,7 +447,7 @@ LP.lich = (function () {
 
   /* ---------- Lịch tháng: bấm ngày mở ô nổi liệt kê việc, có nút sang lịch tuần ---------- */
   function openDay(d) {
-    var items = dayItems(d), runs = LP.logic.routines.runsFor(d);
+    var items = dayItems(d, true), runs = LP.logic.routines.runsFor(d);
     var rows = items.map(function (x, i) {
       return '<li><button type="button" class="li-day-row' + (x.due ? ' is-due' : '') + (x.done ? ' is-done' : '') + '" data-i="' + i + '">' + (x.due ? UI.icon('flag', 'ic18') : '') +
         (x.time && !x.due ? '<b class="num">' + esc(x.time) + '</b>' : '') + '<span>' + esc(x.title) + '</span></button></li>';
@@ -381,6 +468,7 @@ LP.lich = (function () {
   /* ---------- Màn ---------- */
   function render() {
     if (!st.el) return;
+    closePop();
     if (st.view === 'thang' && month) month.render(st.el, st); else renderWeek();
   }
   function shift(dir) {
@@ -393,6 +481,9 @@ LP.lich = (function () {
 
   function onClick(e) {
     var b;
+    if ((b = e.target.closest('[data-daily]'))) { openPop(b); return; }
+    if ((b = e.target.closest('[data-weekof]'))) { st.view = 'tuan'; saveView('tuan'); st.anchor = b.getAttribute('data-weekof'); st.needScroll = true; render(); return; }
+    if ((b = e.target.closest('.mband[data-task]'))) { editTask(b.getAttribute('data-task')); return; }
     if ((b = e.target.closest('[data-imp]'))) { st.onlyImp = !st.onlyImp; render(); return; }
     if ((b = e.target.closest('[data-view]'))) { st.view = b.getAttribute('data-view'); saveView(st.view); st.needScroll = true; render(); return; }
     if ((b = e.target.closest('[data-nav]'))) { shift(parseInt(b.getAttribute('data-nav'), 10)); return; }
@@ -426,10 +517,11 @@ LP.lich = (function () {
     render();
   }
   function unmount() {
+    closePop();
     if (st.off) st.off();
     st.el = null; st.off = null;
   }
 
   LP.router.register('lich', { title: 'Lịch', mount: mount, unmount: unmount });
-  return { seg: seg, nav: nav, filterHtml: filterHtml, impOk: impOk, dayItems: dayItems, setMonth: function (m) { month = m; }, moveTo: moveTo, unscheduled: unscheduled, dueMarks: dueMarks, dueText: dueText };
+  return { mdLayout: mdLayout, bandHtml: bandHtml, dailyHtml: dailyHtml, seg: seg, nav: nav, filterHtml: filterHtml, impOk: impOk, dayItems: dayItems, setMonth: function (m) { month = m; }, moveTo: moveTo, unscheduled: unscheduled, dueMarks: dueMarks, dueText: dueText };
 })();

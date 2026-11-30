@@ -115,7 +115,7 @@ module.exports = async function (h) {
       const T = LP.logic.tasks, t = id => LP.store.find('Tasks', id), td = '2026-11-25';
       return [T.urgency(t('t-email'), td), T.urgency(t('t-kham'), td), T.urgency(t('t-bcnguon'), td), T.urgency(t('t-baohiem'), td), T.urgency(t('t-xong-1'), td)];
     });
-    A.deepStrictEqual(r, ['rat-khan', 'khan', 'khan', '', '']);
+    A.deepStrictEqual(r, ['rat-khan', 'rat-khan', 'khan', '', '']);   // t-kham hạn 25/11 (một ngày) nên hôm nay là rất khẩn
   });
 
   await h.test('Gợi ý ngày làm: ngày làm việc trước hạn 1 ngày, không về quá khứ', async () => {
@@ -131,7 +131,8 @@ module.exports = async function (h) {
       LP.store.remove('Interruptions', 'x1');
       return { a: [a.work.quota, a.work.used, a.evening.quota, a.evening.used], b: [b.work.used, b.work.over], c: [c.work.used, c.work.over, c.work.left], sun: [s.work.quota, s.evening.quota] };
     });
-    A.deepStrictEqual(r, { a: [180, 75, 90, 20], b: [90, false], c: [210, true, -30], sun: [0, 240] });
+    // 26/11 có thêm 60 phút của việc nhiều ngày t-md-baocao (240 phút chia 4 ngày)
+    A.deepStrictEqual(r, { a: [180, 75, 90, 20], b: [150, false], c: [270, true, -90], sun: [0, 240] });
   });
 
   await h.test('Bước con: tick hết thì việc tự xong, bỏ tick thì việc quay lại chưa xong', async () => {
